@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global H3 Population Explorer</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        
+        #map {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1;
+        }
+        
+        .control-panel {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 1000;
+            width: 320px;
+            max-height: calc(100vh - 40px);
+            overflow-y: auto;
+        }
+        
+        .control-panel h2 {
+            font-size: 16px;
+            margin-bottom: 15px;
+            color: #333;
+            border-bottom: 2px solid #4CAF50;
+            padding-bottom: 8px;
+        }
+        
+        .control-group {
+            margin-bottom: 15px;
+        }
+        
+        .control-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 5px;
+        }
+        
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .slider-container input[type="range"] {
+            flex: 1;
+            height: 6px;
+            -webkit-appearance: none;
+            background: #ddd;
+            border-radius: 3px;
+            outline: none;
+        }
+        
+        .slider-container input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background: #4CAF50;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        
+        .slider-value {
+            min-width: 80px;
+            text-align: right;
+            font-size: 12px;
+            font-weight: 600;
+            color: #4CAF50;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        
+        .stat-item {
+            background: #f5f5f5;
+            padding: 8px;
+            border-radius: 4px;
+            text-align: center;
+        }
+        
+        .stat-item .value {
+            font-size: 14px;
+            font-weight: 700;
+            color: #333;
+        }
+        
+        .stat-item .label {
+            font-size: 10px;
+            color: #777;
+            text-transform: uppercase;
+        }
+        
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 8px;
+            z-index: 2000;
+            display: none;
+        }
+        
+        .loading.active {
+            display: block;
+        }
+        
+        .legend {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+        }
+        
+        .legend h3 {
+            font-size: 12px;
+            margin-bottom: 8px;
+            color: #555;
+        }
+        
+        .legend-gradient {
+            height: 15px;
+            background: linear-gradient(to right, #ffffcc, #ffeda0, #fed976, #feb24c, #fd8d3c, #fc4e2a, #e31a1c, #bd0026, #800026);
+            border-radius: 3px;
+            margin-bottom: 5px;
+        }
+        
+        .legend-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: #777;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 10px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+        
+        .btn:hover {
+            background: #45a049;
+        }
+        
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .toggle-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+        }
+        
+        .toggle-label input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: #4CAF50;
+            cursor: pointer;
+        }
+        
+        .toggle-text {
+            font-size: 13px;
+            color: #333;
+        }
+        
+        .info-text {
+            font-size: 11px;
+            color: #888;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    
+    <div class="control-panel">
+        <h2>🌍 H3 Population Explorer</h2>
+        
+        <div class="control-group">
+            <label class="toggle-label">
+                <input type="checkbox" id="hideEmptyToggle" checked>
+                <span class="toggle-text">Hide empty tiles (population = 0)</span>
+            </label>
+        </div>
+        
+        <div class="control-group">
+            <label>Max Population Filter</label>
+            <div class="slider-container">
+                <input type="range" id="maxPopSlider" min="0" max="5000000" value="5000000" step="10000">
+                <span class="slider-value" id="maxPopValue">5M</span>
+            </div>
+        </div>
+        
+        <div class="control-group">
+            <label>Tile Limit (0 - 2000)</label>
+            <div class="slider-container">
+                <input type="range" id="limitSlider" min="0" max="2000" value="1000" step="50">
+                <span class="slider-value" id="limitValue">1000</span>
+            </div>
+            <p class="info-text">Higher values = more detail, slower loading</p>
+        </div>
+        
+        <button class="btn" id="refreshBtn">🔄 Refresh View</button>
+        
+        <div class="stats-grid">
+            <div class="stat-item">
+                <div class="value" id="loadedCount">0</div>
+                <div class="label">Loaded Tiles</div>
+            </div>
+            <div class="stat-item">
+                <div class="value" id="visiblePop">0</div>
+                <div class="label">Visible Pop.</div>
+            </div>
+            <div class="stat-item">
+                <div class="value" id="totalHexagons">-</div>
+                <div class="label">Total Hexagons</div>
+            </div>
+            <div class="stat-item">
+                <div class="value" id="maxPop">-</div>
+                <div class="label">Max Pop./Tile</div>
+            </div>
+        </div>
+        
+        <div class="legend">
+            <h3>Population Density</h3>
+            <div class="legend-gradient"></div>
+            <div class="legend-labels">
+                <span>Low</span>
+                <span>Medium</span>
+                <span>High</span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="loading" id="loading">Loading hexagons...</div>
+    
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Initialize map
+        const map = L.map('map').setView([20, 0], 3);
+        
+        // Light basemap
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap, &copy; CARTO',
+            maxZoom: 19
+        }).addTo(map);
+        
+        // Hexagon layer
+        let hexLayer = null;
+        let loadTimeout = null;
+        let globalMaxPop = 5000000;
+        
+        // Color scale function (yellow to red)
+        function getColor(population) {
+            const colors = ['#ffffcc', '#ffeda0', '#fed976', '#feb24c', '#fd8d3c', '#fc4e2a', '#e31a1c', '#bd0026', '#800026'];
+            if (population === 0) return '#e0e0e0';
+            
+            const logPop = Math.log10(Math.max(population, 1));
+            const logMax = Math.log10(globalMaxPop);
+            const ratio = Math.min(logPop / logMax, 1);
+            const index = Math.floor(ratio * (colors.length - 1));
+            return colors[index];
+        }
+        
+        // Format numbers
+        function formatNumber(num) {
+            if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(0) + 'K';
+            return num.toString();
+        }
+        
+        // Update slider displays
+        function updateSliderDisplays() {
+            document.getElementById('maxPopValue').textContent = formatNumber(parseInt(document.getElementById('maxPopSlider').value));
+            document.getElementById('limitValue').textContent = document.getElementById('limitSlider').value;
+        }
+        
+        // Load hexagons for current view
+        async function loadHexagons() {
+            const loading = document.getElementById('loading');
+            loading.classList.add('active');
+            
+            const bounds = map.getBounds();
+            const hideEmpty = document.getElementById('hideEmptyToggle').checked;
+            const maxPop = parseInt(document.getElementById('maxPopSlider').value);
+            const limit = parseInt(document.getElementById('limitSlider').value);
+            
+            const params = new URLSearchParams({
+                min_lat: bounds.getSouth(),
+                max_lat: bounds.getNorth(),
+                min_lng: bounds.getWest(),
+                max_lng: bounds.getEast(),
+                min_pop: hideEmpty ? 1 : 0,
+                max_pop: maxPop,
+                limit: limit
+            });
+            
+            try {
+                const response = await fetch(`/api/hexagons?${params}`);
+                const data = await response.json();
+                
+                // Remove old layer
+                if (hexLayer) {
+                    map.removeLayer(hexLayer);
+                }
+                
+                // Add new layer
+                hexLayer = L.geoJSON(data, {
+                    style: function(feature) {
+                        const pop = feature.properties.population;
+                        return {
+                            fillColor: getColor(pop),
+                            color: pop > 0 ? getColor(pop) : '#999',
+                            weight: 0.5,
+                            fillOpacity: pop > 0 ? 0.7 : 0.2
+                        };
+                    },
+                    onEachFeature: function(feature, layer) {
+                        const props = feature.properties;
+                        layer.bindTooltip(
+                            `<strong>Population:</strong> ${props.population.toLocaleString()}<br>` +
+                            `<strong>H3 Index:</strong> ${props.h3_index}`,
+                            { sticky: true }
+                        );
+                    }
+                }).addTo(map);
+                
+                // Update stats
+                document.getElementById('loadedCount').textContent = data.features.length;
+                
+                const totalPop = data.features.reduce((sum, f) => sum + f.properties.population, 0);
+                document.getElementById('visiblePop').textContent = formatNumber(totalPop);
+                
+            } catch (error) {
+                console.error('Error loading hexagons:', error);
+            }
+            
+            loading.classList.remove('active');
+        }
+        
+        // Load global stats
+        async function loadStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const stats = await response.json();
+                
+                globalMaxPop = stats.max_population;
+                
+                document.getElementById('totalHexagons').textContent = formatNumber(stats.total_hexagons);
+                document.getElementById('maxPop').textContent = formatNumber(stats.max_population);
+                
+                // Update max slider range
+                document.getElementById('maxPopSlider').max = stats.max_population;
+                document.getElementById('maxPopSlider').value = stats.max_population;
+                
+                updateSliderDisplays();
+            } catch (error) {
+                console.error('Error loading stats:', error);
+            }
+        }
+        
+        // Debounced load on map move
+        function debouncedLoad() {
+            clearTimeout(loadTimeout);
+            loadTimeout = setTimeout(loadHexagons, 300);
+        }
+        
+        // Event listeners
+        map.on('moveend', debouncedLoad);
+        map.on('zoomend', debouncedLoad);
+        
+        document.getElementById('maxPopSlider').addEventListener('input', updateSliderDisplays);
+        document.getElementById('limitSlider').addEventListener('input', updateSliderDisplays);
+        
+        document.getElementById('hideEmptyToggle').addEventListener('change', loadHexagons);
+        document.getElementById('maxPopSlider').addEventListener('change', loadHexagons);
+        document.getElementById('limitSlider').addEventListener('change', loadHexagons);
+        
+        document.getElementById('refreshBtn').addEventListener('click', loadHexagons);
+        
+        // Initial load
+        loadStats().then(() => {
+            loadHexagons();
+        });
+    </script>
+</body>
+</html>

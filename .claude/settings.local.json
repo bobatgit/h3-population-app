@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "Bash(cp -Rf ~/.claude/skills/gstack \"C:/Users/bob/Dune/Jupyter Lab/h3_population_app/.claude/skills/gstack\")",
+      "Bash(rm -rf \"C:/Users/bob/Dune/Jupyter Lab/h3_population_app/.claude/skills/gstack/.git\")",
+      "Bash(./setup)",
+      "Bash(mkdir -p \"C:/Users/bob/Dune/Jupyter Lab/h3_population_app/.claude/skills\")",
+      "Bash(gh auth:*)",
+      "Bash(winget install:*)",
+      "Bash(gh:*)"
+    ]
+  }
+}

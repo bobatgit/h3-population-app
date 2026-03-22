@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# Database (large binary)
+hex_population.db
+
+# Claude / gstack binaries and deps
+.claude/skills/gstack/bin/
+.claude/skills/gstack/node_modules/
+.claude/skills/browse/dist/*.exe
+.claude/skills/browse/dist/*.mjs
+node_modules/
+
+# OS
+.DS_Store
+Thumbs.db
