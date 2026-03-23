@@ -8,7 +8,8 @@
       "Bash(mkdir -p \"C:/Users/bob/Dune/Jupyter Lab/h3_population_app/.claude/skills\")",
       "Bash(gh auth:*)",
       "Bash(winget install:*)",
-      "Bash(gh:*)"
+      "Bash(gh:*)",
+      "WebFetch(domain:data.humdata.org)"
     ]
   }
 }
