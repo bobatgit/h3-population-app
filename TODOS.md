@@ -18,7 +18,10 @@
 
 ---
 
-## QA-Deferred Bugs (from /qa run 2026-03-23)
+## QA-Deferred Bugs
+
+**QA run 2026-03-23** — found ISSUE-001 through ISSUE-008; 001 and 002 fixed immediately, 003–008 tracked below.
+**QA run 2026-03-24** (branch gstack-rewrite) — 0 new issues found. All prior bugs resolved.
 
 ### ISSUE-003 — Mobile layout: control panel covers full viewport
 ~~**Severity:** Low | **Category:** UX~~

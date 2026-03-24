@@ -20,7 +20,7 @@ Then open http://localhost:5000 in your browser.
 
 - **Population Tiers** — Toggle Low / Mid / High density tiles independently. Color-coded: tan → orange → dark red.
 - **Stats Bar** — Live tile count, total population, and avg density/km² for the current viewport.
-- **Hover Tooltips** — Click any hexagon to see population, H3 index, area, and density.
+- **Hover Tooltips** — Hover over any hexagon to see population, H3 index, area, and density.
 - **Compare Regions** — Draw two rectangles to compare population stats side-by-side. Equal-area hexagons make comparisons fair.
 - **URL State** — Map position, zoom, active tiers, and tile limit are encoded in the URL. Share or bookmark any view.
 - **CSV Export** — Download all visible hexagons with h3_index, population, lat/lng, area, and density columns.
@@ -57,7 +57,11 @@ Returns GeoJSON for hexagons in the current viewport.
 | `min_lng`, `max_lng` | Longitude bounds | required |
 | `min_pop` | Minimum population | `0` |
 | `max_pop` | Maximum population | unlimited |
-| `limit` | Max hexagons returned | `1000` |
+| `limit` | Max hexagons returned (hard cap: 2000) | `1000` |
+
+### GET /api/stats
+
+Returns database-level statistics: total hexagons, populated count, max/min/total population. No parameters.
 
 ### GET /api/region_stats
 
