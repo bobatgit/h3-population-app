@@ -145,7 +145,7 @@ def get_hexagons():
     - min_lat, max_lat, min_lng, max_lng: bounding box
     - min_pop: minimum population filter (default 0)
     - max_pop: maximum population filter (default unlimited)
-    - limit: max number of hexagons to return (default 1000)
+    - limit: max number of hexagons to return (default 5000)
     """
     try:
         min_lat = float(request.args.get('min_lat', -90))
@@ -154,11 +154,11 @@ def get_hexagons():
         max_lng = float(request.args.get('max_lng', 180))
         min_pop = int(request.args.get('min_pop', 0))
         max_pop = int(request.args.get('max_pop', 999999999))
-        limit = int(request.args.get('limit', 1000))
+        limit = int(request.args.get('limit', 5000))
     except (ValueError, TypeError):
         return jsonify({'error': 'Invalid parameter value'}), 400
 
-    limit = min(limit, 2000)  # Cap at 2000
+    limit = min(limit, 5000)  # Cap at 5000
     
     conn = get_db()
     c = conn.cursor()

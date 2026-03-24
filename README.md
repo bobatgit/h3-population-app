@@ -40,7 +40,7 @@ Then open http://localhost:5000 in your browser.
 | File | Description |
 |------|-------------|
 | `server.py` | Flask API server |
-| `hex_population.db` | SQLite database with 288,122 H3 hexagons |
+| `hex_population.db` | SQLite database with 71,283 H3 hexagons (Kontur Population r4) |
 | `static/index.html` | Single-page frontend |
 | `static/vendor/` | Vendored Leaflet 1.9.4 + Leaflet.draw 1.0.4 |
 | `build_database.py` | Script to rebuild the database |
@@ -57,7 +57,7 @@ Returns GeoJSON for hexagons in the current viewport.
 | `min_lng`, `max_lng` | Longitude bounds | required |
 | `min_pop` | Minimum population | `0` |
 | `max_pop` | Maximum population | unlimited |
-| `limit` | Max hexagons returned (hard cap: 2000) | `1000` |
+| `limit` | Max hexagons returned (hard cap: 5000) | `5000` |
 
 ### GET /api/stats
 
@@ -79,5 +79,4 @@ The database will be created in the same directory as the script.
 
 ## Data Source
 
-Demo data based on major world cities and regional population densities.
-For real data, use the [Kontur Population Dataset](https://data.humdata.org/dataset/kontur-population-dataset-22km).
+Real-world population data from the [Kontur Population Dataset](https://data.humdata.org/dataset/kontur-population-dataset-22km) (r4, November 2023). Run `build_database.py` to download and rebuild.
