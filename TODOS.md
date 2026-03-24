@@ -21,13 +21,17 @@
 ## QA-Deferred Bugs (from /qa run 2026-03-23)
 
 ### ISSUE-003 — Mobile layout: control panel covers full viewport
-**Severity:** Low | **Category:** UX
-On 375×812px, the 320px control panel is positioned absolute with no collapse toggle. Users can't see the full map on mobile without scrolling past the panel. Fix: add a collapse/expand toggle button for mobile viewports.
+~~**Severity:** Low | **Category:** UX~~
+**Fixed** (2026-03-24, branch gstack-rewrite) — added `.mobile-toggle` hamburger button (visible ≤600px); panel defaults hidden and toggles open/closed. Panel expands to full viewport width on mobile.
 
 ### ISSUE-004 — Server returns 500 for invalid API params
-**Severity:** Low | **Category:** API
-`/api/hexagons?min_lat=abc` causes an unhandled ValueError in `server.py:97`, returning a 500. Should catch ValueError and return 400 with a descriptive message.
+~~**Severity:** Low | **Category:** API~~
+**Fixed** by Demo Weapon sprint (2026-03-24, branch gstack-rewrite) — `try/except ValueError` added to both `/api/hexagons` and `/api/region_stats`.
 
 ### ISSUE-005 — "Hide empty tiles" toggle has no visible effect
-**Severity:** Low | **Category:** UX
-All hexagons in the DB have population ≥ 1009 (empty tiles excluded during build). The toggle sets `min_pop=1 vs 0` but never changes what's shown. Consider either removing the toggle or explaining in the label that all stored hexagons are populated.
+~~**Severity:** Low | **Category:** UX~~
+**Resolved** by Demo Weapon sprint (2026-03-24) — toggle removed; Low tier now uses `min: 1` which excludes empty hexagons at the API level.
+
+### ISSUE-008 — Leaflet attribution clipped under stats bar
+~~**Severity:** Low | **Category:** Visual~~
+**Fixed** (2026-03-24, branch gstack-rewrite) — bumped `.stats-bar` `bottom` from `10px` to `24px`, giving Leaflet attribution room below the bar.
