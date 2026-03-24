@@ -82,27 +82,82 @@ def get_stats():
     })
 
 
+@app.route('/api/region_stats')
+def get_region_stats():
+    """Get aggregate stats for a bounding box (no row limit) — used by comparison card"""
+    try:
+        min_lat = float(request.args.get('min_lat', -90))
+        max_lat = float(request.args.get('max_lat', 90))
+        min_lng = float(request.args.get('min_lng', -180))
+        max_lng = float(request.args.get('max_lng', 180))
+        min_pop = int(request.args.get('min_pop', 0))
+        max_pop = int(request.args.get('max_pop', 999999999))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid parameter value'}), 400
+
+    conn = get_db()
+    c = conn.cursor()
+
+    crosses_antimeridian = min_lng > max_lng
+
+    if crosses_antimeridian:
+        query = """
+            SELECT COUNT(*) AS count, COALESCE(SUM(population), 0) AS total_pop
+            FROM hexagons
+            WHERE max_lat >= ? AND min_lat <= ?
+              AND ((lng >= ? AND lng <= 180) OR (lng >= -180 AND lng <= ?))
+              AND population >= ? AND population <= ?
+        """
+        c.execute(query, (min_lat, max_lat, min_lng, max_lng, min_pop, max_pop))
+    else:
+        query = """
+            SELECT COUNT(*) AS count, COALESCE(SUM(population), 0) AS total_pop
+            FROM hexagons
+            WHERE max_lat >= ? AND min_lat <= ?
+              AND max_lng >= ? AND min_lng <= ?
+              AND population >= ? AND population <= ?
+        """
+        c.execute(query, (min_lat, max_lat, min_lng, max_lng, min_pop, max_pop))
+
+    row = c.fetchone()
+    conn.close()
+
+    count = row[0] or 0
+    total_pop = row[1] or 0
+    # H3 resolution 4 average cell area
+    total_area_km2 = round(count * 1770.3, 1)
+    avg_density = round(total_pop / total_area_km2, 1) if total_area_km2 > 0 else 0
+
+    return jsonify({
+        'count': count,
+        'total_population': total_pop,
+        'total_area_km2': total_area_km2,
+        'avg_density': avg_density
+    })
+
+
 @app.route('/api/hexagons')
 def get_hexagons():
     """
     Get hexagons within bounding box with filters
-    
+
     Query params:
     - min_lat, max_lat, min_lng, max_lng: bounding box
     - min_pop: minimum population filter (default 0)
     - max_pop: maximum population filter (default unlimited)
     - limit: max number of hexagons to return (default 1000)
     """
-    # Get bbox from query params
-    min_lat = float(request.args.get('min_lat', -90))
-    max_lat = float(request.args.get('max_lat', 90))
-    min_lng = float(request.args.get('min_lng', -180))
-    max_lng = float(request.args.get('max_lng', 180))
-    
-    # Get filters
-    min_pop = int(request.args.get('min_pop', 0))
-    max_pop = int(request.args.get('max_pop', 999999999))
-    limit = int(request.args.get('limit', 1000))
+    try:
+        min_lat = float(request.args.get('min_lat', -90))
+        max_lat = float(request.args.get('max_lat', 90))
+        min_lng = float(request.args.get('min_lng', -180))
+        max_lng = float(request.args.get('max_lng', 180))
+        min_pop = int(request.args.get('min_pop', 0))
+        max_pop = int(request.args.get('max_pop', 999999999))
+        limit = int(request.args.get('limit', 1000))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid parameter value'}), 400
+
     limit = min(limit, 2000)  # Cap at 2000
     
     conn = get_db()
