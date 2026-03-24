@@ -1,6 +1,6 @@
 # H3 Population Explorer
 
-Interactive web application for exploring global population data using Uber's H3 hexagonal grid system.
+Interactive web application for exploring global population data using Uber's H3 hexagonal grid system at resolution 4 (~1,770 km² per cell).
 
 ## Quick Start
 
@@ -8,48 +8,64 @@ Interactive web application for exploring global population data using Uber's H3
 # Install dependencies
 pip install flask flask-cors h3
 
-# Run the server (from any directory)
+# Run the server
 python server.py
 ```
 
 Then open http://localhost:5000 in your browser.
 
-**Note:** The application auto-detects its installation directory. You can run `server.py` from anywhere and it will find the database and static files automatically.
+**Note:** The application auto-detects its installation directory. You can run `server.py` from anywhere.
 
 ## Features
 
-- **SQLite Database**: All 288,122 H3 hexagons stored locally with spatial indexing
-- **Dynamic Tile Loading**: Only loads hexagons in current viewport
-- **Population Filter**: Slider to filter by min/max population
-- **Tile Limit**: Control how many tiles to load (0-2000)
-- **Real-time Updates**: Map updates as you pan/zoom
+- **Population Tiers** — Toggle Low / Mid / High density tiles independently. Color-coded: tan → orange → dark red.
+- **Stats Bar** — Live tile count, total population, and avg density/km² for the current viewport.
+- **Hover Tooltips** — Click any hexagon to see population, H3 index, area, and density.
+- **Compare Regions** — Draw two rectangles to compare population stats side-by-side. Equal-area hexagons make comparisons fair.
+- **URL State** — Map position, zoom, active tiers, and tile limit are encoded in the URL. Share or bookmark any view.
+- **CSV Export** — Download all visible hexagons with h3_index, population, lat/lng, area, and density columns.
+- **Offline-ready** — Leaflet and Leaflet.draw are vendored locally (`static/vendor/`). Works without internet.
+- **Mobile** — Collapse/expand control panel via hamburger toggle on narrow viewports.
+
+## Population Tiers
+
+| Tier | Range | Color |
+|------|-------|-------|
+| Low | 1 – 99,999 | `#f0c080` |
+| Mid | 100,000 – 999,999 | `#d06020` |
+| High | 1,000,000+ | `#8b1a1a` |
 
 ## Files
 
 | File | Description |
 |------|-------------|
-| `server.py` | Flask API server (auto-detects paths) |
-| `hex_population.db` | SQLite database (56MB) |
-| `static/index.html` | Frontend interface |
-| `build_database.py` | Script to rebuild database |
+| `server.py` | Flask API server |
+| `hex_population.db` | SQLite database with 288,122 H3 hexagons |
+| `static/index.html` | Single-page frontend |
+| `static/vendor/` | Vendored Leaflet 1.9.4 + Leaflet.draw 1.0.4 |
+| `build_database.py` | Script to rebuild the database |
 
 ## API Endpoints
 
-### GET /api/stats
-Returns database statistics (total hexagons, max population, etc.)
-
 ### GET /api/hexagons
-Returns GeoJSON features for hexagons in viewport.
 
-Query parameters:
-- `min_lat`, `max_lat`, `min_lng`, `max_lng`: Bounding box
-- `min_pop`: Minimum population filter (default: 0)
-- `max_pop`: Maximum population filter (default: unlimited)
-- `limit`: Max hexagons to return (default: 1000, max: 2000)
+Returns GeoJSON for hexagons in the current viewport.
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `min_lat`, `max_lat` | Latitude bounds | required |
+| `min_lng`, `max_lng` | Longitude bounds | required |
+| `min_pop` | Minimum population | `0` |
+| `max_pop` | Maximum population | unlimited |
+| `limit` | Max hexagons returned | `1000` |
+
+### GET /api/region_stats
+
+Returns aggregate stats (count, total population, avg density) for a bounding box. Used by Compare Regions.
+
+Same parameters as `/api/hexagons`, no `limit`.
 
 ## Rebuilding the Database
-
-To regenerate the database with updated data:
 
 ```bash
 python build_database.py
