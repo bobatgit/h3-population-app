@@ -38,3 +38,7 @@
 ### ISSUE-008 — Leaflet attribution clipped under stats bar
 ~~**Severity:** Low | **Category:** Visual~~
 **Fixed** (2026-03-24, branch gstack-rewrite) — bumped `.stats-bar` `bottom` from `10px` to `24px`, giving Leaflet attribution room below the bar.
+
+### ISSUE-009 — Region comparison card shows no stats after drawing
+~~**Severity:** High | **Category:** Bug~~
+**Fixed** (2026-03-24, branch gstack-rewrite) — `style.display = ''` in the `L.Draw.Event.CREATED` handler was removing the inline style on `regionABlock`, `regionBBlock`, `compareDivider`, and `equalAreaNote`, causing them to fall back to their CSS class default of `display: none`. Changed to `style.display = 'block'` in `static/index.html` lines 843, 850, 851.

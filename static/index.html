@@ -840,15 +840,15 @@
                 document.getElementById(`${pfx}Count`).textContent   = stats.count.toLocaleString();
                 document.getElementById(`${pfx}Pop`).textContent     = fmt(stats.total_population);
                 document.getElementById(`${pfx}Density`).textContent = fmtDensity(stats.avg_density);
-                document.getElementById(`region${region}Block`).style.display = '';
+                document.getElementById(`region${region}Block`).style.display = 'block';
 
                 if (region === 'A') {
                     compareStep = 2;
                     showHint('Draw Region B');
                     startDrawing('#0070cc');
                 } else {
-                    document.getElementById('compareDivider').style.display = '';
-                    document.getElementById('equalAreaNote').style.display  = '';
+                    document.getElementById('compareDivider').style.display = 'block';
+                    document.getElementById('equalAreaNote').style.display  = 'block';
                     document.getElementById('compareHint').style.display    = 'none';
                     if (drawHandler) { drawHandler.disable(); drawHandler = null; }
                 }
