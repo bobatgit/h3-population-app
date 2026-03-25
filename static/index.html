@@ -8,21 +8,15 @@
     <link rel="stylesheet" href="/static/vendor/leaflet-draw.css" />
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
 
-        #map {
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            z-index: 1;
-        }
+        #map { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 1; }
 
-        /* ── Control panel (top-left) ──────────────────────────────────── */
+        /* ── Control panel ─────────────────────────────────────────────── */
         .control-panel {
             position: absolute;
-            top: 10px;
-            left: 10px;
-            background: white;
+            top: 10px; left: 10px;
+            background: #f7f8fa;
             padding: 15px;
             border-radius: 8px;
             box-shadow: 0 2px 10px rgba(0,0,0,0.2);
@@ -31,49 +25,34 @@
             max-height: calc(100vh - 30px);
             overflow-y: auto;
         }
-
         .control-panel h2 {
             font-size: 15px;
+            font-weight: 700;
             margin-bottom: 12px;
-            color: #333;
-            border-bottom: 2px solid #4CAF50;
+            color: #111827;
+            border-bottom: 2px solid #0d9488;
             padding-bottom: 8px;
         }
-
-        .control-group {
-            margin-bottom: 14px;
-        }
-
+        .control-group { margin-bottom: 14px; }
         .control-group > label {
             display: block;
             font-size: 11px;
             font-weight: 700;
-            color: #888;
+            color: #6b7280;
             text-transform: uppercase;
             letter-spacing: 0.6px;
             margin-bottom: 6px;
         }
 
         /* Tier pills */
-        .tier-toggles {
-            display: flex;
-            gap: 5px;
-        }
-
+        .tier-toggles { display: flex; gap: 5px; }
         .tier-btn {
-            flex: 1;
-            padding: 6px 2px;
-            border: 2px solid transparent;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 700;
-            cursor: pointer;
-            color: white;
-            text-shadow: 0 1px 2px rgba(0,0,0,0.25);
-            transition: opacity 0.15s;
-            text-align: center;
+            flex: 1; padding: 6px 2px;
+            border: 2px solid transparent; border-radius: 20px;
+            font-size: 12px; font-weight: 700; cursor: pointer;
+            color: white; text-shadow: 0 1px 2px rgba(0,0,0,0.25);
+            transition: opacity 0.15s; text-align: center;
         }
-
         .tier-btn[data-tier="low"]  { background: #f0c080; border-color: #f0c080; }
         .tier-btn[data-tier="mid"]  { background: #d06020; border-color: #d06020; }
         .tier-btn[data-tier="high"] { background: #8b1a1a; border-color: #8b1a1a; }
@@ -81,347 +60,285 @@
         .tier-btn:hover             { filter: brightness(1.1); }
 
         /* Resolution pills */
-        .res-toggles {
-            display: flex;
-            gap: 5px;
-        }
-
+        .res-toggles { display: flex; gap: 5px; }
         .res-btn {
-            flex: 1;
-            padding: 6px 4px;
-            border: 2px solid #4CAF50;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 700;
-            cursor: pointer;
-            background: white;
-            color: #4CAF50;
-            transition: background 0.15s, color 0.15s;
-            text-align: center;
+            flex: 1; padding: 6px 4px;
+            border: 2px solid #0d9488; border-radius: 20px;
+            font-size: 12px; font-weight: 700; cursor: pointer;
+            background: white; color: #0d9488;
+            transition: background 0.15s, color 0.15s; text-align: center;
         }
+        .res-btn.active { background: #0d9488; color: white; }
+        .res-btn:hover  { filter: brightness(0.96); }
 
-        .res-btn.active {
-            background: #4CAF50;
-            color: white;
-        }
-
-        .res-btn:hover { filter: brightness(0.96); }
-
-        .notice-danger {
-            font-size: 11px;
-            color: #c0392b;
-            margin-top: 5px;
-            line-height: 1.4;
-        }
+        .notice-danger { font-size: 11px; color: #dc2626; margin-top: 5px; line-height: 1.4; }
 
         /* Slider */
-        .slider-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
+        .slider-row { display: flex; align-items: center; gap: 8px; }
         .slider-row input[type="range"] {
-            flex: 1;
-            height: 5px;
-            -webkit-appearance: none;
-            background: #ddd;
-            border-radius: 3px;
-            outline: none;
+            flex: 1; height: 5px;
+            -webkit-appearance: none; background: #e5e7eb;
+            border-radius: 3px; outline: none;
         }
-
         .slider-row input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            width: 15px;
-            height: 15px;
-            background: #4CAF50;
-            border-radius: 50%;
-            cursor: pointer;
+            -webkit-appearance: none; width: 15px; height: 15px;
+            background: #0d9488; border-radius: 50%; cursor: pointer;
         }
-
         .slider-val {
-            min-width: 36px;
-            text-align: right;
-            font-size: 12px;
-            font-weight: 700;
-            color: #4CAF50;
+            min-width: 36px; text-align: right;
+            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
+            font-size: 12px; font-weight: 700; color: #0d9488;
         }
-
-        .info-text {
-            font-size: 11px;
-            color: #bbb;
-            margin-top: 4px;
-        }
+        .info-text { font-size: 11px; color: #9ca3af; margin-top: 4px; }
 
         /* Buttons */
         .btn {
-            width: 100%;
-            padding: 9px;
-            border-radius: 5px;
-            cursor: pointer;
-            font-size: 13px;
-            font-weight: 600;
-            margin-top: 8px;
-            text-align: center;
+            width: 100%; padding: 9px; border-radius: 5px;
+            cursor: pointer; font-size: 13px; font-weight: 600;
+            margin-top: 8px; text-align: center;
             transition: background 0.15s, color 0.15s;
         }
-
-        .btn-compare {
-            border: 2px solid #4CAF50;
-            background: white;
-            color: #4CAF50;
+        .btn-primary {
+            border: 2px solid #0d9488; background: white; color: #0d9488;
         }
-        .btn-compare.active {
-            background: #4CAF50;
-            color: white;
-        }
-        .btn-compare:hover { filter: brightness(0.96); }
-
+        .btn-primary.active { background: #0d9488; color: white; }
+        .btn-primary:hover  { filter: brightness(0.96); }
+        .btn-primary[aria-disabled="true"] { opacity: 0.45; cursor: default; }
         .btn-secondary {
-            border: 1.5px solid #ddd;
-            background: white;
-            color: #555;
-            font-size: 12px;
-            padding: 7px;
+            border: 1.5px solid #e5e7eb; background: white; color: #374151;
+            font-size: 12px; padding: 7px;
         }
-        .btn-secondary:hover { background: #f8f8f8; }
+        .btn-secondary:hover { background: #f3f4f6; }
 
-        /* Legend */
-        .legend {
-            margin-top: 14px;
-            padding-top: 12px;
-            border-top: 1px solid #eee;
+        /* ── Regions section ───────────────────────────────────────────── */
+        .regions-divider { height: 1px; background: #e5e7eb; margin: 10px 0 8px; }
+        .regions-header {
+            font-size: 11px; font-weight: 700; color: #6b7280;
+            text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px;
         }
+        .region-list {
+            max-height: 180px; overflow-y: auto;
+            border: 1px solid #e5e7eb; border-radius: 6px; background: white;
+        }
+        .region-row {
+            display: flex; align-items: center;
+            padding: 6px 6px; border-bottom: 1px solid #f3f4f6;
+            gap: 5px; position: relative;
+        }
+        .region-row:last-child { border-bottom: none; }
+        .region-row:hover .region-delete { opacity: 1; }
+        .region-check-label {
+            display: flex; align-items: center; justify-content: center;
+            min-width: 22px; min-height: 32px; cursor: pointer; flex-shrink: 0;
+        }
+        .region-check { cursor: pointer; accent-color: #0d9488; }
+        .region-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+        .region-row-body { flex: 1; cursor: pointer; min-width: 0; }
+        .region-row-name {
+            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
+            font-size: 12px; font-weight: 600; color: #111827; line-height: 1.3;
+        }
+        .region-row-meta { font-size: 10px; color: #6b7280; margin-top: 1px; }
 
+        /* Tier histogram */
+        .tier-histogram {
+            display: flex; border-radius: 3px; overflow: hidden;
+            background: #f3f4f6; margin-top: 3px;
+        }
+        .tier-histogram--inline { height: 7px; }
+        .hist-bar { transition: width 0.2s ease; }
+        .hist-bar.low  { background: #f0c080; }
+        .hist-bar.mid  { background: #d06020; }
+        .hist-bar.high { background: #8b1a1a; }
+
+        .region-delete {
+            position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+            background: none; border: none; cursor: pointer;
+            font-size: 14px; color: #9ca3af; opacity: 0;
+            transition: opacity 0.15s, color 0.15s;
+            padding: 2px 4px; line-height: 1;
+            min-width: 20px; min-height: 20px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .region-delete:hover { color: #dc2626; }
+
+        /* ── Legend ────────────────────────────────────────────────────── */
+        .legend { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e5e7eb; }
         .legend-title {
-            font-size: 11px;
-            font-weight: 700;
-            color: #888;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            margin-bottom: 6px;
+            font-size: 11px; font-weight: 700; color: #6b7280;
+            text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px;
         }
-
-        .legend-tiers {
-            display: flex;
-            border-radius: 3px;
-            overflow: hidden;
-        }
-
+        .legend-tiers { display: flex; border-radius: 3px; overflow: hidden; }
         .legend-tier-block { flex: 1; height: 12px; }
-
         .legend-labels {
-            display: flex;
-            justify-content: space-between;
-            font-size: 10px;
-            color: #aaa;
-            margin-top: 4px;
+            display: flex; justify-content: space-between;
+            font-size: 10px; color: #9ca3af; margin-top: 4px;
         }
+        .legend-sub { font-size: 10px; color: #d1d5db; margin-top: 3px; }
 
-        .legend-sub {
-            font-size: 10px;
-            color: #ccc;
-            margin-top: 3px;
-        }
-
-        /* ── Stats bar (bottom) ────────────────────────────────────────── */
+        /* ── Stats bar ─────────────────────────────────────────────────── */
         .stats-bar {
-            position: absolute;
-            bottom: 24px;
-            left: 260px;
-            right: 10px;
-            background: rgba(255,255,255,0.93);
-            backdrop-filter: blur(3px);
-            border-radius: 6px;
-            box-shadow: 0 1px 6px rgba(0,0,0,0.15);
-            z-index: 1000;
-            display: flex;
-            align-items: center;
-            padding: 8px 14px;
-            min-height: 50px;
+            position: absolute; bottom: 24px; left: 260px; right: 10px;
+            background: rgba(255,255,255,0.93); backdrop-filter: blur(3px);
+            border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,0.15);
+            z-index: 1000; display: flex; align-items: center;
+            padding: 8px 14px; min-height: 50px;
         }
-
-        .stat-group {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            flex: 1;
-        }
-
+        .stat-group { display: flex; flex-direction: column; align-items: center; flex: 1; }
         .stat-value {
-            font-size: 15px;
-            font-weight: 700;
-            color: #222;
-            line-height: 1;
+            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
+            font-size: 15px; font-weight: 700; color: #111827; line-height: 1;
         }
-
         .stat-label {
-            font-size: 10px;
-            color: #aaa;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
-            margin-top: 3px;
+            font-size: 10px; color: #9ca3af;
+            text-transform: uppercase; letter-spacing: 0.4px; margin-top: 3px;
         }
-
-        .stat-sep {
-            width: 1px;
-            height: 28px;
-            background: #e8e8e8;
-            flex-shrink: 0;
-        }
-
+        .stat-sep { width: 1px; height: 28px; background: #e5e7eb; flex-shrink: 0; }
         .stat-notice {
-            font-size: 11px;
-            color: #c0392b;
-            font-style: italic;
-            padding-left: 12px;
-            border-left: 1px solid #e8e8e8;
-            margin-left: 4px;
-            white-space: nowrap;
+            font-size: 11px; color: #dc2626; font-style: italic;
+            padding-left: 12px; border-left: 1px solid #e5e7eb;
+            margin-left: 4px; white-space: nowrap;
         }
 
-        /* ── Comparison card (top-right) ───────────────────────────────── */
+        /* ── Compare card ──────────────────────────────────────────────── */
         .compare-card {
-            position: absolute;
-            top: 10px;
-            right: 10px;
-            background: white;
-            padding: 14px;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
-            z-index: 1000;
-            width: 220px;
+            position: absolute; top: 10px; right: 10px;
+            background: white; padding: 14px;
+            border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 1000; width: 250px;
+            max-height: calc(100vh - 30px); overflow-y: auto;
             display: none;
         }
+        .compare-card-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 10px; padding-bottom: 7px; border-bottom: 2px solid #0d9488;
+        }
+        .compare-card-header h3 { font-size: 13px; font-weight: 700; color: #111827; }
+        .compare-close {
+            background: none; border: none; cursor: pointer;
+            font-size: 16px; color: #6b7280; line-height: 1; padding: 0 2px;
+        }
+        .compare-close:hover { color: #111827; }
 
-        .compare-card h3 {
-            font-size: 13px;
-            font-weight: 700;
-            color: #333;
-            margin-bottom: 10px;
-            padding-bottom: 7px;
-            border-bottom: 2px solid #4CAF50;
+        .compare-block { margin-bottom: 8px; }
+        .compare-block-header { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+        .compare-swatch { width: 11px; height: 11px; border-radius: 2px; flex-shrink: 0; }
+        .compare-name {
+            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
+            font-size: 13px; font-weight: 700; color: #111827;
         }
 
-        .compare-empty {
-            font-size: 12px;
-            color: #bbb;
-            font-style: italic;
-            text-align: center;
-            padding: 14px 0;
-        }
-
-        .compare-hint {
-            font-size: 11px;
-            color: #888;
-            text-align: center;
-            padding: 4px 0 8px;
-            display: none;
-        }
-
-        .region-block {
-            display: none;
-        }
-
-        .region-header {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            margin-bottom: 5px;
-        }
-
-        .region-swatch {
-            width: 13px;
-            height: 13px;
-            border-radius: 3px;
-            flex-shrink: 0;
-        }
-
-        .swatch-a { background: #ff7800; }
-        .swatch-b { background: #0070cc; }
-
-        .region-name {
-            font-size: 12px;
-            font-weight: 700;
-            color: #333;
-        }
-
-        .region-stats { padding-left: 19px; }
-
+        .compare-stats { padding-left: 17px; }
         .rstat {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            font-size: 12px;
-            color: #999;
-            margin-bottom: 3px;
+            display: flex; justify-content: space-between; align-items: baseline;
+            font-size: 12px; color: #6b7280; margin-bottom: 3px;
         }
-
         .rstat-val {
-            font-size: 14px;
-            font-weight: 700;
-            color: #222;
+            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
+            font-size: 13px; font-weight: 700; color: #111827;
         }
 
-        .compare-divider {
-            height: 1px;
-            background: #f0f0f0;
-            margin: 8px 0;
-            display: none;
+        .compare-tier-rows { padding-left: 17px; margin-top: 5px; }
+        .compare-tier-row {
+            display: flex; align-items: center; gap: 5px;
+            font-size: 11px; color: #6b7280; margin-bottom: 2px;
         }
+        .compare-tier-row span:last-child {
+            margin-left: auto;
+            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
+            color: #374151;
+        }
+        .tier-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+        .tier-dot.low  { background: #f0c080; }
+        .tier-dot.mid  { background: #d06020; }
+        .tier-dot.high { background: #8b1a1a; }
+
+        .compare-hist { padding-left: 17px; margin-top: 5px; }
+        .compare-hist .tier-histogram { height: 10px; }
+
+        /* Delta row */
+        .compare-delta {
+            background: #f7f8fa; border-radius: 5px; padding: 7px 9px; margin: 8px 0;
+        }
+        .delta-row {
+            display: flex; align-items: baseline; gap: 4px;
+            font-size: 11px; margin-bottom: 4px;
+        }
+        .delta-row:last-child { margin-bottom: 0; }
+        .delta-label { color: #6b7280; min-width: 52px; flex-shrink: 0; }
+        .delta-vals {
+            flex: 1; display: flex; align-items: baseline;
+            gap: 3px; flex-wrap: wrap;
+        }
+        .delta-a, .delta-b {
+            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
+            font-size: 11px; font-weight: 600; color: #374151;
+        }
+        .delta-arrow { color: #9ca3af; font-size: 10px; }
+        .delta-pct   { font-size: 10px; color: #6b7280; font-style: italic; }
 
         .equal-area-note {
-            font-size: 11px;
-            color: #4CAF50;
-            font-style: italic;
-            text-align: center;
-            margin-top: 8px;
-            padding-top: 8px;
-            border-top: 1px solid #f0f0f0;
-            display: none;
+            font-size: 10px; color: #0d9488; font-style: italic;
+            text-align: center; margin-top: 8px; padding-top: 7px;
+            border-top: 1px solid #f3f4f6;
         }
 
-        /* ── Mobile collapse toggle ────────────────────────────────────── */
+        /* ── Toast ─────────────────────────────────────────────────────── */
+        .app-toast {
+            position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+            background: #1f2937; color: white; border-radius: 6px;
+            padding: 9px 14px; font-size: 12px; z-index: 2000;
+            white-space: nowrap; max-width: 320px;
+            opacity: 0; transition: opacity 0.15s ease; pointer-events: none;
+        }
+
+        /* ── Tile popup ────────────────────────────────────────────────── */
+        .tile-popup {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 12px; line-height: 1.7; min-width: 180px;
+        }
+        .popup-row { display: flex; justify-content: space-between; gap: 12px; color: #374151; }
+        .popup-row code {
+            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
+            font-size: 11px; color: #111827;
+        }
+        .popup-row strong {
+            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
+            color: #111827; font-size: 13px;
+        }
+        .tier-chip {
+            font-size: 11px; font-weight: 700; padding: 1px 6px;
+            border-radius: 3px; border-left: 3px solid currentColor;
+        }
+        .tier-chip.tier-low  { color: #c48000; }
+        .tier-chip.tier-mid  { color: #d06020; }
+        .tier-chip.tier-high { color: #8b1a1a; }
+
+        /* ── Hex tooltip ───────────────────────────────────────────────── */
+        .leaflet-tooltip.hex-tip {
+            padding: 7px 10px; border-radius: 5px;
+            font-size: 12px; line-height: 1.7; pointer-events: none;
+            border: 1px solid #e5e7eb; box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        /* ── Mobile ────────────────────────────────────────────────────── */
         .mobile-toggle {
-            display: none;
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            z-index: 1001;
-            background: white;
-            border: none;
-            border-radius: 6px;
+            display: none; position: absolute; top: 10px; left: 10px; z-index: 1001;
+            background: white; border: none; border-radius: 6px;
             box-shadow: 0 2px 10px rgba(0,0,0,0.2);
-            width: 38px;
-            height: 38px;
-            font-size: 20px;
-            line-height: 1;
-            cursor: pointer;
-            align-items: center;
-            justify-content: center;
+            width: 38px; height: 38px; font-size: 20px; line-height: 1;
+            cursor: pointer; align-items: center; justify-content: center;
         }
-
         @media (max-width: 600px) {
             .mobile-toggle { display: flex; }
             .control-panel {
-                display: none;
-                top: 56px;
-                width: calc(100vw - 20px);
-                max-height: calc(100vh - 76px);
+                display: none; top: 56px;
+                width: calc(100vw - 20px); max-height: calc(100vh - 76px);
             }
             .control-panel.panel-open { display: block; }
             .stats-bar { left: 10px; }
-        }
-
-        /* Hex tooltip */
-        .leaflet-tooltip.hex-tip {
-            padding: 7px 10px;
-            border-radius: 5px;
-            font-size: 12px;
-            line-height: 1.7;
-            pointer-events: none;
-            border: 1px solid #ddd;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            .region-list { max-height: 160px; }
+            .compare-card { max-width: calc(100vw - 20px); }
         }
     </style>
 </head>
@@ -463,7 +380,19 @@
             <p class="info-text">Higher = more detail, slower load</p>
         </div>
 
-        <button class="btn btn-compare" id="compareBtn">Compare Regions</button>
+        <button class="btn btn-primary" id="addRegionBtn">+ Add Region</button>
+
+        <!-- Regions section: hidden until first region saved -->
+        <div id="regionsSection" style="display:none">
+            <div class="regions-divider"></div>
+            <div class="regions-header" id="regionsHeader">REGIONS (0)</div>
+            <div class="region-list" id="regionList" role="list"></div>
+            <button class="btn btn-primary" id="compareSelectedBtn"
+                    aria-disabled="true" style="margin-top:6px">
+                Compare Selected
+            </button>
+        </div>
+
         <button class="btn btn-secondary" id="exportBtn">Download CSV</button>
         <button class="btn btn-secondary" id="shareBtn">Copy Link</button>
 
@@ -475,9 +404,7 @@
                 <div class="legend-tier-block" style="background:#8b1a1a"></div>
             </div>
             <div class="legend-labels">
-                <span>Low</span>
-                <span>Mid</span>
-                <span>High</span>
+                <span>Low</span><span>Mid</span><span>High</span>
             </div>
             <div class="legend-sub" id="legendSub">&lt;100K &nbsp;·&nbsp; 100K–1M &nbsp;·&nbsp; &gt;1M per tile</div>
         </div>
@@ -502,41 +429,97 @@
         <span class="stat-notice" id="statNotice" style="display:none"></span>
     </div>
 
-    <!-- Comparison card: top-right -->
+    <!-- Compare card: top-right -->
     <div class="compare-card" id="compareCard">
-        <h3>Region Comparison</h3>
-        <div class="compare-empty" id="compareEmpty">Draw a region to compare</div>
-        <div class="compare-hint" id="compareHint"></div>
+        <div class="compare-card-header">
+            <h3>Region Comparison</h3>
+            <button class="compare-close" id="compareClose" aria-label="Close comparison">×</button>
+        </div>
 
-        <div class="region-block" id="regionABlock">
-            <div class="region-header">
-                <div class="region-swatch swatch-a"></div>
-                <span class="region-name">Region A</span>
+        <!-- Region A block -->
+        <div class="compare-block">
+            <div class="compare-block-header">
+                <div class="compare-swatch" id="aNameSwatch"></div>
+                <span class="compare-name" id="aName"></span>
             </div>
-            <div class="region-stats">
-                <div class="rstat"><span>Tiles</span><span class="rstat-val" id="aCount">—</span></div>
-                <div class="rstat"><span>Population</span><span class="rstat-val" id="aPop">—</span></div>
-                <div class="rstat"><span>Avg /km²</span><span class="rstat-val" id="aDensity">—</span></div>
+            <div class="compare-stats">
+                <div class="rstat"><span>Tiles</span><span class="rstat-val" id="aTiles"></span></div>
+                <div class="rstat"><span>Population</span><span class="rstat-val" id="aPop"></span></div>
+                <div class="rstat"><span>Avg /km²</span><span class="rstat-val" id="aDensity"></span></div>
+                <div class="rstat"><span>Viewport share</span><span class="rstat-val" id="aShare"></span></div>
+            </div>
+            <div class="compare-tier-rows">
+                <div class="compare-tier-row"><span class="tier-dot low"></span><span>Low</span><span id="aTierLow"></span></div>
+                <div class="compare-tier-row"><span class="tier-dot mid"></span><span>Mid</span><span id="aTierMid"></span></div>
+                <div class="compare-tier-row"><span class="tier-dot high"></span><span>High</span><span id="aTierHigh"></span></div>
+            </div>
+            <div class="compare-hist">
+                <div class="tier-histogram" id="aHistogram">
+                    <div class="hist-bar low"  style="width:0%"></div>
+                    <div class="hist-bar mid"  style="width:0%"></div>
+                    <div class="hist-bar high" style="width:0%"></div>
+                </div>
             </div>
         </div>
 
-        <div class="compare-divider" id="compareDivider"></div>
-
-        <div class="region-block" id="regionBBlock">
-            <div class="region-header">
-                <div class="region-swatch swatch-b"></div>
-                <span class="region-name">Region B</span>
+        <!-- Delta -->
+        <div class="compare-delta">
+            <div class="delta-row">
+                <span class="delta-label">Pop</span>
+                <span class="delta-vals">
+                    <span class="delta-a" id="deltaPopA"></span>
+                    <span class="delta-arrow">↔</span>
+                    <span class="delta-b" id="deltaPopB"></span>
+                    <span class="delta-pct" id="deltaPopPct"></span>
+                </span>
             </div>
-            <div class="region-stats">
-                <div class="rstat"><span>Tiles</span><span class="rstat-val" id="bCount">—</span></div>
-                <div class="rstat"><span>Population</span><span class="rstat-val" id="bPop">—</span></div>
-                <div class="rstat"><span>Avg /km²</span><span class="rstat-val" id="bDensity">—</span></div>
+            <div class="delta-row">
+                <span class="delta-label">Tiles</span>
+                <span class="delta-vals">
+                    <span class="delta-a" id="deltaTileA"></span>
+                    <span class="delta-arrow">↔</span>
+                    <span class="delta-b" id="deltaTileB"></span>
+                    <span class="delta-pct" id="deltaTilePct"></span>
+                </span>
+            </div>
+            <div class="delta-row">
+                <span class="delta-label">Dense</span>
+                <span class="delta-vals">
+                    <span class="delta-a" id="deltaHighA"></span>
+                    <span class="delta-arrow">↔</span>
+                    <span class="delta-b" id="deltaHighB"></span>
+                    <span class="delta-pct" id="deltaHighMult"></span>
+                </span>
             </div>
         </div>
 
-        <div class="equal-area-note" id="equalAreaNote">
-            Equal-area hexagons — comparisons are fair
+        <!-- Region B block -->
+        <div class="compare-block">
+            <div class="compare-block-header">
+                <div class="compare-swatch" id="bNameSwatch"></div>
+                <span class="compare-name" id="bName"></span>
+            </div>
+            <div class="compare-stats">
+                <div class="rstat"><span>Tiles</span><span class="rstat-val" id="bTiles"></span></div>
+                <div class="rstat"><span>Population</span><span class="rstat-val" id="bPop"></span></div>
+                <div class="rstat"><span>Avg /km²</span><span class="rstat-val" id="bDensity"></span></div>
+                <div class="rstat"><span>Viewport share</span><span class="rstat-val" id="bShare"></span></div>
+            </div>
+            <div class="compare-tier-rows">
+                <div class="compare-tier-row"><span class="tier-dot low"></span><span>Low</span><span id="bTierLow"></span></div>
+                <div class="compare-tier-row"><span class="tier-dot mid"></span><span>Mid</span><span id="bTierMid"></span></div>
+                <div class="compare-tier-row"><span class="tier-dot high"></span><span>High</span><span id="bTierHigh"></span></div>
+            </div>
+            <div class="compare-hist">
+                <div class="tier-histogram" id="bHistogram">
+                    <div class="hist-bar low"  style="width:0%"></div>
+                    <div class="hist-bar mid"  style="width:0%"></div>
+                    <div class="hist-bar high" style="width:0%"></div>
+                </div>
+            </div>
         </div>
+
+        <div class="equal-area-note">Equal-area hexagons — comparisons are fair</div>
     </div>
 
     <script src="/static/vendor/leaflet.js"></script>
@@ -546,36 +529,41 @@
         const H3_CELL_AREAS = { 4: 1770.3, 6: 36.13 };
 
         const TIERS = {
-            low:  { min: 1,        max: 99999,   color: '#f0c080' },
-            mid:  { min: 100000,   max: 999999,  color: '#d06020' },
-            high: { min: 1000000,  max: Infinity, color: '#8b1a1a' }
+            low:  { min: 1,       max: 99999,   color: '#f0c080' },
+            mid:  { min: 100000,  max: 999999,  color: '#d06020' },
+            high: { min: 1000000, max: Infinity, color: '#8b1a1a' }
         };
         const TIER_ORDER = ['low', 'mid', 'high'];
 
-        // ── State ──────────────────────────────────────────────────────────
-        let activeTiers = { low: true, mid: true, high: true };
-        let activeResolution = 4;
-        let hexLayer = null;
-        let loadTimeout = null;
-        let lastFeatures = [];
-        let currentCellArea = H3_CELL_AREAS[4];
+        const REGION_COLORS = [
+            '#ff7800', '#0d9488', '#2ecc71', '#9b59b6', '#e74c3c',
+            '#1abc9c', '#f39c12', '#34495e', '#e91e8c', '#00bcd4',
+        ];
 
-        // Compare state
-        let compareMode = false;
-        let compareStep = 0; // 1 = drawing A, 2 = drawing B
-        let drawHandler = null;
-        const drawnItems = L.featureGroup();
+        // ── State ──────────────────────────────────────────────────────────
+        let activeTiers      = { low: true, mid: true, high: true };
+        let activeResolution = 4;
+        let hexLayer         = null;
+        let loadTimeout      = null;
+        let lastFeatures     = [];
+        let currentCellArea  = H3_CELL_AREAS[4];
+        let lastViewportPop  = 0;
+
+        const regionHistory  = [];
+        let regionCounter    = 0;
+        let drawHandler      = null;
+        let highlightedId    = null;
+        const drawnItems     = L.featureGroup();
 
         // ── Map ────────────────────────────────────────────────────────────
         const map = L.map('map', { zoomControl: false }).setView([20, 0], 3);
         L.control.zoom({ position: 'bottomleft' }).addTo(map);
         L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; OpenStreetMap, &copy; CARTO',
-            maxZoom: 19
+            attribution: '&copy; OpenStreetMap, &copy; CARTO', maxZoom: 19
         }).addTo(map);
         drawnItems.addTo(map);
 
-        // ── Color ──────────────────────────────────────────────────────────
+        // ── Color / tier helpers ───────────────────────────────────────────
         function getTierKey(pop) {
             if (pop >= TIERS.high.min) return 'high';
             if (pop >= TIERS.mid.min)  return 'mid';
@@ -591,6 +579,15 @@
             return Math.round(n).toLocaleString();
         }
         function fmtDensity(d) { return Math.round(d).toLocaleString(); }
+
+        function tierLabel(tierKey) {
+            const t = TIERS[tierKey];
+            // BUG GUARD: t.min=1 → (1/1000).toFixed(0) === '0', truthy in JS,
+            // so `'0' || '<1'` would NOT fall back. Use explicit numeric check.
+            const minLabel = t.min < 1000 ? '<1' : (t.min / 1000).toFixed(0);
+            const maxLabel = t.max === Infinity ? '+' : `\u2013${(t.max / 1000).toFixed(0)}k`;
+            return `${tierKey.charAt(0).toUpperCase() + tierKey.slice(1)} ${minLabel}k${maxLabel}`;
+        }
 
         // ── Tier API range ─────────────────────────────────────────────────
         function tierApiMin() {
@@ -613,18 +610,20 @@
             const noticeEl  = document.getElementById('statNotice');
 
             if (loading) {
-                tilesEl.textContent = 'Loading…';
-                popEl.textContent   = '—';
-                densityEl.textContent = '—';
+                tilesEl.textContent   = 'Loading\u2026';
+                popEl.textContent     = '\u2014';
+                densityEl.textContent = '\u2014';
                 noticeEl.style.display = 'none';
                 return;
             }
 
-            const vis      = features.filter(f => shouldShow(f.properties.population));
-            const count    = vis.length;
-            const totalPop = vis.reduce((s, f) => s + f.properties.population, 0);
+            const vis       = features.filter(f => shouldShow(f.properties.population));
+            const count     = vis.length;
+            const totalPop  = vis.reduce((s, f) => s + f.properties.population, 0);
             const totalArea = count * currentCellArea;
-            const avgDen   = totalArea > 0 ? totalPop / totalArea : 0;
+            const avgDen    = totalArea > 0 ? totalPop / totalArea : 0;
+
+            lastViewportPop = totalPop;
 
             tilesEl.textContent   = count.toLocaleString();
             popEl.textContent     = fmt(totalPop);
@@ -635,15 +634,10 @@
             if (bounds.getWest() > bounds.getEast()) {
                 msg = 'Crosses antimeridian';
             } else if (count === 0) {
-                msg = 'No tiles in view — zoom out or change tiers';
+                msg = 'No tiles in view \u2014 zoom out or change tiers';
             }
-
-            if (msg) {
-                noticeEl.textContent   = msg;
-                noticeEl.style.display = '';
-            } else {
-                noticeEl.style.display = 'none';
-            }
+            if (msg) { noticeEl.textContent = msg; noticeEl.style.display = ''; }
+            else      { noticeEl.style.display = 'none'; }
         }
 
         function updateDenseTierNotice() {
@@ -660,8 +654,7 @@
                 min_lat: bounds.getSouth(), max_lat: bounds.getNorth(),
                 min_lng: bounds.getWest(),  max_lng: bounds.getEast(),
                 min_pop: tierApiMin(),       max_pop: tierApiMax(),
-                resolution: activeResolution,
-                limit
+                resolution: activeResolution, limit
             });
 
             try {
@@ -669,12 +662,9 @@
                 const data = await res.json();
                 lastFeatures = data.features;
 
-                // Update cell area from server response
-                if (data.meta && data.meta.cell_area_km2) {
-                    currentCellArea = data.meta.cell_area_km2;
-                } else {
-                    currentCellArea = H3_CELL_AREAS[activeResolution];
-                }
+                currentCellArea = (data.meta && data.meta.cell_area_km2)
+                    ? data.meta.cell_area_km2
+                    : H3_CELL_AREAS[activeResolution];
 
                 if (hexLayer) map.removeLayer(hexLayer);
 
@@ -685,15 +675,18 @@
                         return { fillColor: c, color: c, weight: 0.5, fillOpacity: 0.72 };
                     },
                     onEachFeature: (feature, layer) => {
-                        const p = feature.properties;
+                        // Attach tier for popup (must happen before click closure captures p)
+                        feature.properties.tier = getTierKey(feature.properties.population);
+                        const p    = feature.properties;
                         const area = p.cell_area_km2 || currentCellArea;
-                        const density = p.population / area;
+
                         layer.bindTooltip(
                             `<b style="font-size:14px">${p.population.toLocaleString()}</b> people<br>` +
-                            `<span style="color:#888;font-family:monospace;font-size:11px">${p.h3_index}</span><br>` +
-                            `R${activeResolution} · Area ${area.toFixed(0)} km² &nbsp;&middot;&nbsp; ${fmtDensity(density)}/km²`,
+                            `<span style="color:#555;font-family:'Menlo','Monaco','Consolas',monospace;font-size:11px">${p.h3_index}</span><br>` +
+                            `R${activeResolution} \u00b7 Area ${area.toFixed(0)}\u202fkm\u00b2 \u00b7 ${fmtDensity(p.population / area)}/km\u00b2`,
                             { sticky: true, className: 'hex-tip' }
                         );
+
                         layer.on('mouseover', function() {
                             this.setStyle({ weight: 2, fillOpacity: 0.92 });
                         });
@@ -701,21 +694,330 @@
                             const c = getColor(p.population);
                             this.setStyle({ fillColor: c, color: c, weight: 0.5, fillOpacity: 0.72 });
                         });
+
+                        // Per-tile click popup
+                        layer.on('click', (e) => {
+                            L.DomEvent.stopPropagation(e);
+                            L.popup()
+                                .setLatLng(e.latlng)
+                                .setContent(
+                                    `<div class="tile-popup">` +
+                                    `<div class="popup-row"><span>H3 Index</span><code>${p.h3_index}</code></div>` +
+                                    `<div class="popup-row"><span>Population</span><strong>${p.population.toLocaleString()}</strong></div>` +
+                                    `<div class="popup-row"><span>Tier</span><span class="tier-chip tier-${p.tier}">${tierLabel(p.tier)}</span></div>` +
+                                    `<div class="popup-row"><span>Resolution</span><span>R${activeResolution}</span></div>` +
+                                    `</div>`
+                                )
+                                .openOn(map);
+                        });
                     }
                 }).addTo(map);
 
                 updateStatsBar(data.features, false);
             } catch (err) {
                 console.error(err);
-                document.getElementById('statTiles').textContent   = '⚠ Error';
-                document.getElementById('statPop').textContent     = '—';
-                document.getElementById('statDensity').textContent = '—';
+                document.getElementById('statTiles').textContent   = '\u26a0 Error';
+                document.getElementById('statPop').textContent     = '\u2014';
+                document.getElementById('statDensity').textContent = '\u2014';
             }
         }
 
         function debouncedLoad() {
             clearTimeout(loadTimeout);
             loadTimeout = setTimeout(loadHexagons, 300);
+        }
+
+        // ── Toast ──────────────────────────────────────────────────────────
+        function showToast(msg) {
+            const old = document.getElementById('appToast');
+            if (old) old.remove();
+            const toast = document.createElement('div');
+            toast.id          = 'appToast';
+            toast.className   = 'app-toast';
+            toast.textContent = msg;
+            document.body.appendChild(toast);
+            requestAnimationFrame(() => { toast.style.opacity = '1'; });
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => { if (toast.parentNode) toast.remove(); }, 150);
+            }, 2500);
+        }
+
+        // ── Region drawing ─────────────────────────────────────────────────
+        // draw:drawstop fires on both Esc-cancel and completion — always resets button
+        map.on('draw:drawstop', () => {
+            drawHandler = null;
+            const btn = document.getElementById('addRegionBtn');
+            // Only reset label if we're not mid-save (which sets its own label)
+            if (btn.textContent !== 'Saving\u2026') {
+                btn.textContent = '+ Add Region';
+                btn.disabled    = false;
+            }
+        });
+
+        document.getElementById('addRegionBtn').addEventListener('click', () => {
+            const nextColor = REGION_COLORS[regionCounter % REGION_COLORS.length];
+            drawHandler = new L.Draw.Rectangle(map, {
+                shapeOptions: { color: nextColor, fillOpacity: 0.12, weight: 2 }
+            });
+            drawHandler.enable();
+            const btn = document.getElementById('addRegionBtn');
+            btn.textContent = 'Drawing\u2026 (Esc cancels)';
+            btn.disabled    = true;
+        });
+
+        map.on(L.Draw.Event.CREATED, async (e) => {
+            const bounds = e.layer.getBounds();
+
+            // Find tiles in bounds using centroid from feature properties
+            const tilesInBounds = lastFeatures.filter(f =>
+                bounds.contains([f.properties.lat, f.properties.lng])
+            );
+
+            if (tilesInBounds.length === 0) {
+                showToast('No tiles in selected region \u2014 try a different area.');
+                return;
+            }
+
+            // Derive auto-name from densest tile's H3 index
+            const densestTile = tilesInBounds.reduce((a, b) =>
+                a.properties.population > b.properties.population ? a : b
+            );
+            const densestH3 = densestTile.properties.h3_index;
+            const h3chars   = densestH3.slice(2, 6);
+
+            regionCounter++;
+            const id    = regionCounter;
+            const name  = '#' + h3chars + '-' + String(id).padStart(2, '0');
+            const color = REGION_COLORS[(id - 1) % REGION_COLORS.length];
+
+            // Add styled rectangle to map
+            const rect = L.rectangle(bounds, { color, fillOpacity: 0.08, weight: 1.5 });
+            drawnItems.addLayer(rect);
+
+            // Saving state (draw:drawstop already reset button; set Saving now)
+            const btn = document.getElementById('addRegionBtn');
+            btn.textContent = 'Saving\u2026';
+            btn.disabled    = true;
+
+            try {
+                const params = new URLSearchParams({
+                    min_lat: bounds.getSouth(), max_lat: bounds.getNorth(),
+                    min_lng: bounds.getWest(),  max_lng: bounds.getEast(),
+                    min_pop: tierApiMin(),       max_pop: tierApiMax(),
+                    resolution: activeResolution
+                });
+                const res   = await fetch(`/api/region_stats?${params}`);
+                const stats = await res.json();
+
+                const tileCount  = stats.count;
+                const totalPop   = stats.total_population;
+                const tierCounts = stats.tier_counts;
+                const tierPct    = {
+                    low:  tileCount > 0 ? Math.round(tierCounts.low  / tileCount * 100) : 0,
+                    mid:  tileCount > 0 ? Math.round(tierCounts.mid  / tileCount * 100) : 0,
+                    high: tileCount > 0 ? Math.round(tierCounts.high / tileCount * 100) : 0,
+                };
+
+                // Enforce 10-region limit — drop oldest
+                if (regionHistory.length >= 10) {
+                    const dropped = regionHistory.shift();
+                    drawnItems.removeLayer(dropped.mapLayer);
+                    if (dropped._checked) dropped._checked = false;
+                    showToast(`Region ${dropped.name} removed (limit reached).`);
+                }
+
+                regionHistory.push({
+                    id, name, color, bounds, mapLayer: rect, _checked: false,
+                    stats: {
+                        tileCount, totalPop, tierCounts, tierPct, densestH3,
+                        avgDensity:   stats.avg_density,
+                        totalAreaKm2: stats.total_area_km2,
+                    }
+                });
+
+                renderRegionPanel();
+
+            } catch (err) {
+                console.error(err);
+                drawnItems.removeLayer(rect);
+                regionCounter--;
+                showToast('Error saving region \u2014 try again.');
+            } finally {
+                btn.textContent = '+ Add Region';
+                btn.disabled    = false;
+            }
+        });
+
+        // ── Region panel ───────────────────────────────────────────────────
+        function renderRegionPanel() {
+            const section = document.getElementById('regionsSection');
+            const list    = document.getElementById('regionList');
+            const header  = document.getElementById('regionsHeader');
+
+            if (regionHistory.length === 0) {
+                section.style.display = 'none';
+                return;
+            }
+
+            section.style.display = '';
+            header.textContent    = `REGIONS (${regionHistory.length})`;
+            list.innerHTML        = '';
+
+            regionHistory.forEach(region => {
+                const row = document.createElement('div');
+                row.className  = 'region-row';
+                row.dataset.id = region.id;
+                row.setAttribute('role', 'listitem');
+                row.innerHTML =
+                    `<label class="region-check-label">` +
+                        `<input type="checkbox" class="region-check" data-id="${region.id}"` +
+                        ` ${region._checked ? 'checked' : ''}>` +
+                    `</label>` +
+                    `<div class="region-swatch" style="background:${region.color}"></div>` +
+                    `<div class="region-row-body" data-id="${region.id}">` +
+                        `<div class="region-row-name">${region.name}</div>` +
+                        `<div class="region-row-meta">${region.stats.tileCount.toLocaleString()} tiles \u00b7 ${fmt(region.stats.totalPop)}</div>` +
+                        `<div class="tier-histogram tier-histogram--inline">` +
+                            `<div class="hist-bar low"  style="width:${region.stats.tierPct.low}%"></div>` +
+                            `<div class="hist-bar mid"  style="width:${region.stats.tierPct.mid}%"></div>` +
+                            `<div class="hist-bar high" style="width:${region.stats.tierPct.high}%"></div>` +
+                        `</div>` +
+                    `</div>` +
+                    `<button class="region-delete" aria-label="Delete region ${region.name}">\u00d7</button>`;
+
+                row.querySelector('.region-check').addEventListener('change', (ev) => {
+                    region._checked = ev.target.checked;
+                    updateCompareButton();
+                });
+                row.querySelector('.region-delete').addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    deleteRegion(region.id);
+                });
+                row.querySelector('.region-row-body').addEventListener('click', () => {
+                    highlightRegion(region.id);
+                });
+
+                list.appendChild(row);
+            });
+
+            updateCompareButton();
+        }
+
+        function updateCompareButton() {
+            const btn    = document.getElementById('compareSelectedBtn');
+            const count  = regionHistory.filter(r => r._checked).length;
+            const active = count === 2;
+            btn.textContent = `Compare Selected${count > 0 ? ` (${count})` : ''}`;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-disabled', active ? 'false' : 'true');
+        }
+
+        function deleteRegion(id) {
+            const idx = regionHistory.findIndex(r => r.id === id);
+            if (idx === -1) return;
+            const region = regionHistory[idx];
+            drawnItems.removeLayer(region.mapLayer);
+            if (highlightedId === id) {
+                highlightedId = null;
+                regionHistory.forEach(r => r.mapLayer.setStyle({ color: r.color, weight: 1.5 }));
+            }
+            regionHistory.splice(idx, 1);
+            document.getElementById('compareCard').style.display = 'none';
+            renderRegionPanel();
+        }
+
+        function highlightRegion(id) {
+            if (highlightedId === id) {
+                highlightedId = null;
+                regionHistory.forEach(r => r.mapLayer.setStyle({ color: r.color, weight: 1.5 }));
+                return;
+            }
+            highlightedId = id;
+            regionHistory.forEach(r => {
+                r.mapLayer.setStyle(r.id === id
+                    ? { color: '#ffffff', weight: 3 }
+                    : { color: '#4a90d9', weight: 1 }
+                );
+            });
+        }
+
+        // Map click deselects highlighted region (tile clicks stop propagation)
+        map.on('click', () => {
+            if (highlightedId !== null) {
+                highlightedId = null;
+                regionHistory.forEach(r => r.mapLayer.setStyle({ color: r.color, weight: 1.5 }));
+            }
+        });
+
+        // ── Compare card ───────────────────────────────────────────────────
+        document.getElementById('compareSelectedBtn').addEventListener('click', function() {
+            if (this.getAttribute('aria-disabled') === 'true') return;
+            openCompareCard();
+        });
+        document.getElementById('compareClose').addEventListener('click', () => {
+            document.getElementById('compareCard').style.display = 'none';
+        });
+
+        function openCompareCard() {
+            const checked = regionHistory.filter(r => r._checked);
+            if (checked.length !== 2) return;
+            const [a, b] = checked;
+
+            renderCompareBlock('a', a);
+            renderCompareBlock('b', b);
+
+            // Delta row
+            const popDelta  = b.stats.totalPop - a.stats.totalPop;
+            const popAbs    = Math.abs(popDelta);
+            const popPct    = a.stats.totalPop > 0
+                ? (popAbs / a.stats.totalPop * 100).toFixed(0) : '?';
+            const tileDelta = b.stats.tileCount - a.stats.tileCount;
+            const tileAbs   = Math.abs(tileDelta);
+            const tilePct   = a.stats.tileCount > 0
+                ? (tileAbs / a.stats.tileCount * 100).toFixed(0) : '?';
+            const highA     = a.stats.tierCounts.high;
+            const highB     = b.stats.tierCounts.high;
+            const highMult  = highA > 0 ? (highB / highA).toFixed(1) + '\u00d7' : '\u2014';
+
+            document.getElementById('deltaPopA').textContent    = fmt(a.stats.totalPop);
+            document.getElementById('deltaPopB').textContent    = fmt(b.stats.totalPop);
+            document.getElementById('deltaPopPct').textContent  = popDelta >= 0
+                ? `+${fmt(popAbs)} (+${popPct}%)` : `\u2212${fmt(popAbs)} (\u2212${popPct}%)`;
+            document.getElementById('deltaTileA').textContent   = a.stats.tileCount.toLocaleString();
+            document.getElementById('deltaTileB').textContent   = b.stats.tileCount.toLocaleString();
+            document.getElementById('deltaTilePct').textContent = tileDelta >= 0
+                ? `+${tileAbs.toLocaleString()} (+${tilePct}%)`
+                : `\u2212${tileAbs.toLocaleString()} (\u2212${tilePct}%)`;
+            document.getElementById('deltaHighA').textContent   = `${highA} (${a.stats.tierPct.high}%)`;
+            document.getElementById('deltaHighB').textContent   = `${highB} (${b.stats.tierPct.high}%)`;
+            document.getElementById('deltaHighMult').textContent = `(${highMult})`;
+
+            document.getElementById('compareCard').style.display = 'block';
+        }
+
+        function renderCompareBlock(slot, region) {
+            document.getElementById(`${slot}NameSwatch`).style.background = region.color;
+            document.getElementById(`${slot}Name`).textContent             = region.name;
+            document.getElementById(`${slot}Tiles`).textContent            = region.stats.tileCount.toLocaleString();
+            document.getElementById(`${slot}Pop`).textContent              = fmt(region.stats.totalPop);
+            document.getElementById(`${slot}Density`).textContent          = fmtDensity(region.stats.avgDensity);
+
+            const share = lastViewportPop > 0
+                ? (region.stats.totalPop / lastViewportPop * 100).toFixed(1) + '%' : '\u2014';
+            document.getElementById(`${slot}Share`).textContent = share;
+
+            document.getElementById(`${slot}TierLow`).textContent  =
+                `${region.stats.tierCounts.low} (${region.stats.tierPct.low}%)`;
+            document.getElementById(`${slot}TierMid`).textContent  =
+                `${region.stats.tierCounts.mid} (${region.stats.tierPct.mid}%)`;
+            document.getElementById(`${slot}TierHigh`).textContent =
+                `${region.stats.tierCounts.high} (${region.stats.tierPct.high}%)`;
+
+            const hist = document.getElementById(`${slot}Histogram`);
+            hist.querySelector('.hist-bar.low').style.width  = region.stats.tierPct.low  + '%';
+            hist.querySelector('.hist-bar.mid').style.width  = region.stats.tierPct.mid  + '%';
+            hist.querySelector('.hist-bar.high').style.width = region.stats.tierPct.high + '%';
         }
 
         // ── Tier buttons ───────────────────────────────────────────────────
@@ -736,7 +1038,7 @@
                 const res = parseInt(btn.dataset.res);
                 if (res === activeResolution) return;
                 activeResolution = res;
-                currentCellArea = H3_CELL_AREAS[res];
+                currentCellArea  = H3_CELL_AREAS[res];
                 document.querySelectorAll('.res-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
                 loadHexagons();
@@ -761,7 +1063,7 @@
             lastFeatures
                 .filter(f => shouldShow(f.properties.population))
                 .forEach(f => {
-                    const p = f.properties;
+                    const p    = f.properties;
                     const area = p.cell_area_km2 || currentCellArea;
                     rows.push(
                         `${p.h3_index},${activeResolution},${p.population},` +
@@ -770,7 +1072,7 @@
                     );
                 });
             const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
-            const a = Object.assign(document.createElement('a'), {
+            const a    = Object.assign(document.createElement('a'), {
                 href: URL.createObjectURL(blob),
                 download: `h3_population_${new Date().toISOString().slice(0, 10)}.csv`
             });
@@ -834,100 +1136,6 @@
                     setTimeout(() => { this.textContent = 'Copy Link'; }, 2000);
                 })
                 .catch(() => prompt('Copy this link:', location.href));
-        });
-
-        // ── Compare mode ───────────────────────────────────────────────────
-        const compareBtn  = document.getElementById('compareBtn');
-        const compareCard = document.getElementById('compareCard');
-
-        function showHint(msg) {
-            document.getElementById('compareEmpty').style.display = 'none';
-            const h = document.getElementById('compareHint');
-            h.textContent  = msg;
-            h.style.display = '';
-        }
-
-        function startDrawing(color) {
-            if (drawHandler) drawHandler.disable();
-            drawHandler = new L.Draw.Rectangle(map, {
-                shapeOptions: { color, fillOpacity: 0.12, weight: 2 }
-            });
-            drawHandler.enable();
-        }
-
-        function enterCompareMode() {
-            compareMode = true;
-            compareStep = 1;
-            drawnItems.clearLayers();
-
-            compareBtn.textContent = 'Comparing\u2026';
-            compareBtn.classList.add('active');
-            compareCard.style.display = 'block';
-
-            // Reset card state
-            document.getElementById('compareEmpty').style.display = '';
-            document.getElementById('compareHint').style.display  = 'none';
-            document.getElementById('regionABlock').style.display  = 'none';
-            document.getElementById('regionBBlock').style.display  = 'none';
-            document.getElementById('compareDivider').style.display = 'none';
-            document.getElementById('equalAreaNote').style.display  = 'none';
-
-            showHint('Draw Region A');
-            startDrawing('#ff7800');
-        }
-
-        function exitCompareMode() {
-            compareMode = false;
-            compareStep = 0;
-            if (drawHandler) { drawHandler.disable(); drawHandler = null; }
-            drawnItems.clearLayers();
-            compareBtn.textContent = 'Compare Regions';
-            compareBtn.classList.remove('active');
-            compareCard.style.display = 'none';
-        }
-
-        compareBtn.addEventListener('click', () => {
-            if (compareMode) exitCompareMode();
-            else enterCompareMode();
-        });
-
-        map.on(L.Draw.Event.CREATED, async e => {
-            if (!compareMode) return;
-            drawnItems.addLayer(e.layer);
-            const bounds = e.layer.getBounds();
-            const region = compareStep === 1 ? 'A' : 'B';
-            showHint(`Loading Region ${region}\u2026`);
-
-            try {
-                const params = new URLSearchParams({
-                    min_lat: bounds.getSouth(), max_lat: bounds.getNorth(),
-                    min_lng: bounds.getWest(),  max_lng: bounds.getEast(),
-                    min_pop: tierApiMin(),       max_pop: tierApiMax(),
-                    resolution: activeResolution
-                });
-                const res   = await fetch(`/api/region_stats?${params}`);
-                const stats = await res.json();
-
-                const pfx = region === 'A' ? 'a' : 'b';
-                document.getElementById(`${pfx}Count`).textContent   = stats.count.toLocaleString();
-                document.getElementById(`${pfx}Pop`).textContent     = fmt(stats.total_population);
-                document.getElementById(`${pfx}Density`).textContent = fmtDensity(stats.avg_density);
-                document.getElementById(`region${region}Block`).style.display = 'block';
-
-                if (region === 'A') {
-                    compareStep = 2;
-                    showHint('Draw Region B');
-                    startDrawing('#0070cc');
-                } else {
-                    document.getElementById('compareDivider').style.display = 'block';
-                    document.getElementById('equalAreaNote').style.display  = 'block';
-                    document.getElementById('compareHint').style.display    = 'none';
-                    if (drawHandler) { drawHandler.disable(); drawHandler = null; }
-                }
-            } catch (err) {
-                console.error(err);
-                showHint(`Error loading Region ${region}`);
-            }
         });
 
         // ── Mobile panel toggle ────────────────────────────────────────────

@@ -1,0 +1,15 @@
+.git
+.gitignore
+__pycache__
+*.pyc
+*.ipynb
+.ipynb_checkpoints/
+build_database.py
+*.bak
+VSCworkspace*.code-workspace
+*.md
+*.csv
+*.parquet
+*.gpkg
+*.geojson
+*.json

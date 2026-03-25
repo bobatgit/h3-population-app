@@ -117,9 +117,17 @@ def get_region_stats():
 
     crosses_antimeridian = min_lng > max_lng
 
+    # Tier thresholds must match the TIERS constant in static/index.html:
+    #   low: 1–99,999  |  mid: 100,000–999,999  |  high: 1,000,000+
+    tier_sql = (
+        "COUNT(CASE WHEN population >= 1 AND population < 100000 THEN 1 END) AS low_count,"
+        "COUNT(CASE WHEN population >= 100000 AND population < 1000000 THEN 1 END) AS mid_count,"
+        "COUNT(CASE WHEN population >= 1000000 THEN 1 END) AS high_count"
+    )
+
     if crosses_antimeridian:
-        query = """
-            SELECT COUNT(*) AS count, COALESCE(SUM(population), 0) AS total_pop
+        query = f"""
+            SELECT COUNT(*) AS count, COALESCE(SUM(population), 0) AS total_pop, {tier_sql}
             FROM hexagons
             WHERE resolution = ?
               AND max_lat >= ? AND min_lat <= ?
@@ -128,8 +136,8 @@ def get_region_stats():
         """
         c.execute(query, (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop))
     else:
-        query = """
-            SELECT COUNT(*) AS count, COALESCE(SUM(population), 0) AS total_pop
+        query = f"""
+            SELECT COUNT(*) AS count, COALESCE(SUM(population), 0) AS total_pop, {tier_sql}
             FROM hexagons
             WHERE resolution = ?
               AND max_lat >= ? AND min_lat <= ?
@@ -141,8 +149,11 @@ def get_region_stats():
     row = c.fetchone()
     conn.close()
 
-    count = row[0] or 0
-    total_pop = row[1] or 0
+    count      = row['count']      or 0
+    total_pop  = row['total_pop']  or 0
+    low_count  = row['low_count']  or 0
+    mid_count  = row['mid_count']  or 0
+    high_count = row['high_count'] or 0
     total_area_km2 = round(count * cell_area, 1)
     avg_density = round(total_pop / total_area_km2, 1) if total_area_km2 > 0 else 0
 
@@ -150,7 +161,8 @@ def get_region_stats():
         'count': count,
         'total_population': total_pop,
         'total_area_km2': total_area_km2,
-        'avg_density': avg_density
+        'avg_density': avg_density,
+        'tier_counts': {'low': low_count, 'mid': mid_count, 'high': high_count},
     })
 
 
