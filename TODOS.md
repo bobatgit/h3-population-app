@@ -18,27 +18,6 @@
 
 ---
 
-## QA-Deferred Bugs
+## Resolved
 
-**QA run 2026-03-23** — found ISSUE-001 through ISSUE-008; 001 and 002 fixed immediately, 003–008 tracked below.
-**QA run 2026-03-24** (branch gstack-rewrite) — 0 new issues found. All prior bugs resolved.
-
-### ISSUE-003 — Mobile layout: control panel covers full viewport
-~~**Severity:** Low | **Category:** UX~~
-**Fixed** (2026-03-24, branch gstack-rewrite) — added `.mobile-toggle` hamburger button (visible ≤600px); panel defaults hidden and toggles open/closed. Panel expands to full viewport width on mobile.
-
-### ISSUE-004 — Server returns 500 for invalid API params
-~~**Severity:** Low | **Category:** API~~
-**Fixed** by Demo Weapon sprint (2026-03-24, branch gstack-rewrite) — `try/except ValueError` added to both `/api/hexagons` and `/api/region_stats`.
-
-### ISSUE-005 — "Hide empty tiles" toggle has no visible effect
-~~**Severity:** Low | **Category:** UX~~
-**Resolved** by Demo Weapon sprint (2026-03-24) — toggle removed; Low tier now uses `min: 1` which excludes empty hexagons at the API level.
-
-### ISSUE-008 — Leaflet attribution clipped under stats bar
-~~**Severity:** Low | **Category:** Visual~~
-**Fixed** (2026-03-24, branch gstack-rewrite) — bumped `.stats-bar` `bottom` from `10px` to `24px`, giving Leaflet attribution room below the bar.
-
-### ISSUE-009 — Region comparison card shows no stats after drawing
-~~**Severity:** High | **Category:** Bug~~
-**Fixed** (2026-03-24, branch gstack-rewrite) — `style.display = ''` in the `L.Draw.Event.CREATED` handler was removing the inline style on `regionABlock`, `regionBBlock`, `compareDivider`, and `equalAreaNote`, causing them to fall back to their CSS class default of `display: none`. Changed to `style.display = 'block'` in `static/index.html` lines 843, 850, 851.
+All QA issues (ISSUE-001 through ISSUE-009) resolved as of 2026-03-24 on branch `gstack-rewrite`. Zero open bugs.

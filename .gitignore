@@ -9,11 +9,8 @@ venv/
 # Database (large binary)
 hex_population.db
 
-# Claude / gstack binaries and deps
-.claude/skills/gstack/bin/
-.claude/skills/gstack/node_modules/
-.claude/skills/browse/dist/*.exe
-.claude/skills/browse/dist/*.mjs
+# Claude / gstack (solo dev tooling, not for teammates)
+.claude/
 node_modules/
 
 # OS
