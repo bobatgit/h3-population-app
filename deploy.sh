@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 # Deploy h3-population-app to Google Cloud Run
 # Usage: ./deploy.sh [PROJECT_ID] [REGION]
+# Defaults are loaded from deploy.config if present
 set -euo pipefail
 
-PROJECT_ID="${1:-${GOOGLE_CLOUD_PROJECT:-}}"
-REGION="${2:-us-central1}"
+# Load deployment preferences (non-secret config)
+if [ -f "$(dirname "$0")/deploy.config" ]; then
+  source "$(dirname "$0")/deploy.config"
+fi
+
+PROJECT_ID="${1:-${GOOGLE_CLOUD_PROJECT:-${GCP_PROJECT_ID:-}}}"
+REGION="${2:-${GCP_REGION:-us-central1}}"
 SERVICE_NAME="h3-population-app"
 REPO="cloud-run-source-deploy"
 IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/${SERVICE_NAME}"
