@@ -17,6 +17,12 @@ DB_PATH = os.path.join(APP_DIR, 'hex_population.db')
 app = Flask(__name__, static_folder=STATIC_DIR)
 CORS(app)
 
+# Average H3 cell area in km² by resolution
+H3_CELL_AREA_KM2 = {
+    4: 1770.3,
+    6: 36.13,
+}
+
 
 def get_db():
     """Get database connection"""
@@ -55,30 +61,96 @@ def get_stats():
     """Get database statistics"""
     conn = get_db()
     c = conn.cursor()
-    
+
     c.execute("SELECT COUNT(*) FROM hexagons")
     total = c.fetchone()[0]
-    
+
     c.execute("SELECT COUNT(*) FROM hexagons WHERE population > 0")
     populated = c.fetchone()[0]
-    
+
     c.execute("SELECT MAX(population) FROM hexagons")
     max_pop = c.fetchone()[0]
-    
+
     c.execute("SELECT MIN(population) FROM hexagons WHERE population > 0")
     min_pop = c.fetchone()[0] or 0
-    
+
     c.execute("SELECT SUM(population) FROM hexagons")
     total_pop = c.fetchone()[0]
-    
+
+    c.execute("SELECT resolution, COUNT(*) FROM hexagons GROUP BY resolution ORDER BY resolution")
+    by_resolution = {row[0]: row[1] for row in c.fetchall()}
+
     conn.close()
-    
+
     return jsonify({
         'total_hexagons': total,
         'populated_hexagons': populated,
         'max_population': max_pop,
         'min_population': min_pop,
-        'total_population': total_pop
+        'total_population': total_pop,
+        'by_resolution': by_resolution,
+        'available_resolutions': sorted(by_resolution.keys()),
+    })
+
+
+@app.route('/api/region_stats')
+def get_region_stats():
+    """Get aggregate stats for a bounding box (no row limit) — used by comparison card"""
+    try:
+        min_lat = float(request.args.get('min_lat', -90))
+        max_lat = float(request.args.get('max_lat', 90))
+        min_lng = float(request.args.get('min_lng', -180))
+        max_lng = float(request.args.get('max_lng', 180))
+        min_pop = int(request.args.get('min_pop', 0))
+        max_pop = int(request.args.get('max_pop', 999999999))
+        resolution = int(request.args.get('resolution', 4))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid parameter value'}), 400
+
+    if resolution not in H3_CELL_AREA_KM2:
+        return jsonify({'error': f'Unsupported resolution: {resolution}'}), 400
+
+    cell_area = H3_CELL_AREA_KM2[resolution]
+
+    conn = get_db()
+    c = conn.cursor()
+
+    crosses_antimeridian = min_lng > max_lng
+
+    if crosses_antimeridian:
+        query = """
+            SELECT COUNT(*) AS count, COALESCE(SUM(population), 0) AS total_pop
+            FROM hexagons
+            WHERE resolution = ?
+              AND max_lat >= ? AND min_lat <= ?
+              AND ((lng >= ? AND lng <= 180) OR (lng >= -180 AND lng <= ?))
+              AND population >= ? AND population <= ?
+        """
+        c.execute(query, (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop))
+    else:
+        query = """
+            SELECT COUNT(*) AS count, COALESCE(SUM(population), 0) AS total_pop
+            FROM hexagons
+            WHERE resolution = ?
+              AND max_lat >= ? AND min_lat <= ?
+              AND max_lng >= ? AND min_lng <= ?
+              AND population >= ? AND population <= ?
+        """
+        c.execute(query, (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop))
+
+    row = c.fetchone()
+    conn.close()
+
+    count = row[0] or 0
+    total_pop = row[1] or 0
+    total_area_km2 = round(count * cell_area, 1)
+    avg_density = round(total_pop / total_area_km2, 1) if total_area_km2 > 0 else 0
+
+    return jsonify({
+        'count': count,
+        'total_population': total_pop,
+        'total_area_km2': total_area_km2,
+        'avg_density': avg_density
     })
 
 
@@ -86,60 +158,67 @@ def get_stats():
 def get_hexagons():
     """
     Get hexagons within bounding box with filters
-    
+
     Query params:
     - min_lat, max_lat, min_lng, max_lng: bounding box
     - min_pop: minimum population filter (default 0)
     - max_pop: maximum population filter (default unlimited)
-    - limit: max number of hexagons to return (default 1000)
+    - limit: max number of hexagons to return (default 5000)
+    - resolution: H3 resolution to query (default 4)
     """
-    # Get bbox from query params
-    min_lat = float(request.args.get('min_lat', -90))
-    max_lat = float(request.args.get('max_lat', 90))
-    min_lng = float(request.args.get('min_lng', -180))
-    max_lng = float(request.args.get('max_lng', 180))
-    
-    # Get filters
-    min_pop = int(request.args.get('min_pop', 0))
-    max_pop = int(request.args.get('max_pop', 999999999))
-    limit = int(request.args.get('limit', 1000))
-    limit = min(limit, 2000)  # Cap at 2000
-    
+    try:
+        min_lat = float(request.args.get('min_lat', -90))
+        max_lat = float(request.args.get('max_lat', 90))
+        min_lng = float(request.args.get('min_lng', -180))
+        max_lng = float(request.args.get('max_lng', 180))
+        min_pop = int(request.args.get('min_pop', 0))
+        max_pop = int(request.args.get('max_pop', 999999999))
+        limit = int(request.args.get('limit', 5000))
+        resolution = int(request.args.get('resolution', 4))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid parameter value'}), 400
+
+    if resolution not in H3_CELL_AREA_KM2:
+        return jsonify({'error': f'Unsupported resolution: {resolution}'}), 400
+
+    limit = min(limit, 5000)  # Cap at 5000
+    cell_area = H3_CELL_AREA_KM2[resolution]
+
     conn = get_db()
     c = conn.cursor()
-    
+
     # Check if query crosses antimeridian
     crosses_antimeridian = min_lng > max_lng
-    
+
     if crosses_antimeridian:
-        # Query in two parts: min_lng to 180 and -180 to max_lng
         query = """
             SELECT h3_index, population, lat, lng
             FROM hexagons
-            WHERE max_lat >= ? AND min_lat <= ?
+            WHERE resolution = ?
+              AND max_lat >= ? AND min_lat <= ?
               AND ((lng >= ? AND lng <= 180) OR (lng >= -180 AND lng <= ?))
               AND population >= ?
               AND population <= ?
             ORDER BY population DESC
             LIMIT ?
         """
-        c.execute(query, (min_lat, max_lat, min_lng, max_lng, min_pop, max_pop, limit))
+        c.execute(query, (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop, limit))
     else:
-        # Normal query
         query = """
             SELECT h3_index, population, lat, lng
             FROM hexagons
-            WHERE max_lat >= ? AND min_lat <= ?
+            WHERE resolution = ?
+              AND max_lat >= ? AND min_lat <= ?
               AND max_lng >= ? AND min_lng <= ?
               AND population >= ?
               AND population <= ?
             ORDER BY population DESC
             LIMIT ?
         """
-        c.execute(query, (min_lat, max_lat, min_lng, max_lng, min_pop, max_pop, limit))
-    
+        c.execute(query, (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop, limit))
+
     rows = c.fetchall()
-    
+
     # Build GeoJSON features
     features = []
     for row in rows:
@@ -154,18 +233,21 @@ def get_hexagons():
                 'h3_index': row['h3_index'],
                 'population': row['population'],
                 'lat': row['lat'],
-                'lng': row['lng']
+                'lng': row['lng'],
+                'cell_area_km2': cell_area,
             }
         })
-    
+
     conn.close()
-    
+
     return jsonify({
         'type': 'FeatureCollection',
         'features': features,
         'meta': {
             'count': len(features),
             'limit': limit,
+            'resolution': resolution,
+            'cell_area_km2': cell_area,
             'filters': {
                 'min_pop': min_pop,
                 'max_pop': max_pop
