@@ -80,6 +80,33 @@
         .tier-btn.inactive          { opacity: 0.28; }
         .tier-btn:hover             { filter: brightness(1.1); }
 
+        /* Resolution pills */
+        .res-toggles {
+            display: flex;
+            gap: 5px;
+        }
+
+        .res-btn {
+            flex: 1;
+            padding: 6px 4px;
+            border: 2px solid #4CAF50;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            background: white;
+            color: #4CAF50;
+            transition: background 0.15s, color 0.15s;
+            text-align: center;
+        }
+
+        .res-btn.active {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .res-btn:hover { filter: brightness(0.96); }
+
         .notice-danger {
             font-size: 11px;
             color: #c0392b;
@@ -420,6 +447,14 @@
         </div>
 
         <div class="control-group">
+            <label>Resolution</label>
+            <div class="res-toggles">
+                <button class="res-btn active" data-res="4">R4 ~1770 km²</button>
+                <button class="res-btn" data-res="6">R6 ~36 km²</button>
+            </div>
+        </div>
+
+        <div class="control-group">
             <label>Tile Limit</label>
             <div class="slider-row">
                 <input type="range" id="limitSlider" min="0" max="5000" value="5000" step="50">
@@ -444,7 +479,7 @@
                 <span>Mid</span>
                 <span>High</span>
             </div>
-            <div class="legend-sub">&lt;100K &nbsp;·&nbsp; 100K–1M &nbsp;·&nbsp; &gt;1M per tile</div>
+            <div class="legend-sub" id="legendSub">&lt;100K &nbsp;·&nbsp; 100K–1M &nbsp;·&nbsp; &gt;1M per tile</div>
         </div>
     </div>
 
@@ -508,8 +543,7 @@
     <script src="/static/vendor/leaflet-draw.js"></script>
     <script>
         // ── Constants ──────────────────────────────────────────────────────
-        // H3 resolution 4: ~1770 km² per cell
-        const H3_CELL_AREA_KM2 = 1770.3;
+        const H3_CELL_AREAS = { 4: 1770.3, 6: 36.13 };
 
         const TIERS = {
             low:  { min: 1,        max: 99999,   color: '#f0c080' },
@@ -520,9 +554,11 @@
 
         // ── State ──────────────────────────────────────────────────────────
         let activeTiers = { low: true, mid: true, high: true };
+        let activeResolution = 4;
         let hexLayer = null;
         let loadTimeout = null;
         let lastFeatures = [];
+        let currentCellArea = H3_CELL_AREAS[4];
 
         // Compare state
         let compareMode = false;
@@ -587,7 +623,7 @@
             const vis      = features.filter(f => shouldShow(f.properties.population));
             const count    = vis.length;
             const totalPop = vis.reduce((s, f) => s + f.properties.population, 0);
-            const totalArea = count * H3_CELL_AREA_KM2;
+            const totalArea = count * currentCellArea;
             const avgDen   = totalArea > 0 ? totalPop / totalArea : 0;
 
             tilesEl.textContent   = count.toLocaleString();
@@ -624,6 +660,7 @@
                 min_lat: bounds.getSouth(), max_lat: bounds.getNorth(),
                 min_lng: bounds.getWest(),  max_lng: bounds.getEast(),
                 min_pop: tierApiMin(),       max_pop: tierApiMax(),
+                resolution: activeResolution,
                 limit
             });
 
@@ -631,6 +668,13 @@
                 const res  = await fetch(`/api/hexagons?${params}`);
                 const data = await res.json();
                 lastFeatures = data.features;
+
+                // Update cell area from server response
+                if (data.meta && data.meta.cell_area_km2) {
+                    currentCellArea = data.meta.cell_area_km2;
+                } else {
+                    currentCellArea = H3_CELL_AREAS[activeResolution];
+                }
 
                 if (hexLayer) map.removeLayer(hexLayer);
 
@@ -642,11 +686,12 @@
                     },
                     onEachFeature: (feature, layer) => {
                         const p = feature.properties;
-                        const density = p.population / H3_CELL_AREA_KM2;
+                        const area = p.cell_area_km2 || currentCellArea;
+                        const density = p.population / area;
                         layer.bindTooltip(
                             `<b style="font-size:14px">${p.population.toLocaleString()}</b> people<br>` +
                             `<span style="color:#888;font-family:monospace;font-size:11px">${p.h3_index}</span><br>` +
-                            `Area ${H3_CELL_AREA_KM2.toFixed(0)} km² &nbsp;&middot;&nbsp; ${fmtDensity(density)}/km²`,
+                            `R${activeResolution} · Area ${area.toFixed(0)} km² &nbsp;&middot;&nbsp; ${fmtDensity(density)}/km²`,
                             { sticky: true, className: 'hex-tip' }
                         );
                         layer.on('mouseover', function() {
@@ -685,6 +730,20 @@
             });
         });
 
+        // ── Resolution buttons ─────────────────────────────────────────────
+        document.querySelectorAll('.res-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const res = parseInt(btn.dataset.res);
+                if (res === activeResolution) return;
+                activeResolution = res;
+                currentCellArea = H3_CELL_AREAS[res];
+                document.querySelectorAll('.res-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                loadHexagons();
+                updateURL();
+            });
+        });
+
         // ── Tile limit slider ──────────────────────────────────────────────
         const limitSlider = document.getElementById('limitSlider');
         limitSlider.addEventListener('input', () => {
@@ -698,15 +757,16 @@
         // ── CSV export ─────────────────────────────────────────────────────
         document.getElementById('exportBtn').addEventListener('click', () => {
             if (!lastFeatures.length) { alert('No hexagons loaded.'); return; }
-            const rows = ['h3_index,population,lat,lng,area_km2,density_per_km2'];
+            const rows = ['h3_index,resolution,population,lat,lng,area_km2,density_per_km2'];
             lastFeatures
                 .filter(f => shouldShow(f.properties.population))
                 .forEach(f => {
                     const p = f.properties;
+                    const area = p.cell_area_km2 || currentCellArea;
                     rows.push(
-                        `${p.h3_index},${p.population},` +
+                        `${p.h3_index},${activeResolution},${p.population},` +
                         `${p.lat.toFixed(6)},${p.lng.toFixed(6)},` +
-                        `${H3_CELL_AREA_KM2},${(p.population / H3_CELL_AREA_KM2).toFixed(1)}`
+                        `${area},${(p.population / area).toFixed(1)}`
                     );
                 });
             const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
@@ -724,7 +784,8 @@
             const tiers = TIER_ORDER.map(t => activeTiers[t] ? '1' : '0').join('');
             const p     = new URLSearchParams({
                 lat: c.lat.toFixed(4), lng: c.lng.toFixed(4),
-                z: map.getZoom(), tiers, limit: limitSlider.value
+                z: map.getZoom(), tiers, limit: limitSlider.value,
+                res: activeResolution
             });
             history.replaceState(null, '', `${location.pathname}?${p}`);
         }
@@ -751,6 +812,16 @@
                 if (!isNaN(lim)) {
                     limitSlider.value = lim;
                     document.getElementById('limitValue').textContent = lim;
+                }
+            }
+            if (p.has('res')) {
+                const res = parseInt(p.get('res'));
+                if (H3_CELL_AREAS[res] !== undefined) {
+                    activeResolution = res;
+                    currentCellArea  = H3_CELL_AREAS[res];
+                    document.querySelectorAll('.res-btn').forEach(btn => {
+                        btn.classList.toggle('active', parseInt(btn.dataset.res) === res);
+                    });
                 }
             }
         }
@@ -831,7 +902,8 @@
                 const params = new URLSearchParams({
                     min_lat: bounds.getSouth(), max_lat: bounds.getNorth(),
                     min_lng: bounds.getWest(),  max_lng: bounds.getEast(),
-                    min_pop: tierApiMin(),       max_pop: tierApiMax()
+                    min_pop: tierApiMin(),       max_pop: tierApiMax(),
+                    resolution: activeResolution
                 });
                 const res   = await fetch(`/api/region_stats?${params}`);
                 const stats = await res.json();

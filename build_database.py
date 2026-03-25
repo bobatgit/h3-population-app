@@ -1,6 +1,7 @@
 """
 Build SQLite database with H3 hexagon population data from Kontur Population dataset.
 Real-world population data — no synthetic generation.
+Supports R4 (~1770 km²/cell) and R6 (~36 km²/cell) resolutions.
 """
 
 import h3
@@ -14,17 +15,26 @@ from tqdm import tqdm
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(APP_DIR, "hex_population.db")
 
-KONTUR_URL = "https://geodata-eu-central-1-kontur-public.s3.eu-central-1.amazonaws.com/kontur_datasets/kontur_population_20231101_r4.gpkg.gz"
-GPKG_GZ_PATH = os.path.join(APP_DIR, "kontur_population_r4.gpkg.gz")
-GPKG_PATH = os.path.join(APP_DIR, "kontur_population_r4.gpkg")
+DATASETS = {
+    4: {
+        'url': 'https://geodata-eu-central-1-kontur-public.s3.eu-central-1.amazonaws.com/kontur_datasets/kontur_population_20231101_r4.gpkg.gz',
+        'gz_path': os.path.join(APP_DIR, 'kontur_population_r4.gpkg.gz'),
+        'gpkg_path': os.path.join(APP_DIR, 'kontur_population_r4.gpkg'),
+    },
+    6: {
+        'url': 'https://geodata-eu-central-1-kontur-public.s3.eu-central-1.amazonaws.com/kontur_datasets/kontur_population_20231101_r6.gpkg.gz',
+        'gz_path': os.path.join(APP_DIR, 'kontur_population_r6.gpkg.gz'),
+        'gpkg_path': os.path.join(APP_DIR, 'kontur_population_r6.gpkg'),
+    },
+}
 
 
 # ---------------------------------------------------------------------------
 # Download & decompress
 # ---------------------------------------------------------------------------
 
-def download_file(url, dest_path):
-    print(f"Downloading Kontur r4 dataset...")
+def download_file(url, dest_path, label=""):
+    print(f"Downloading Kontur {label} dataset...")
     print(f"  URL: {url}")
 
     class _Progress:
@@ -63,6 +73,7 @@ def create_output_db():
     c.execute("""
         CREATE TABLE hexagons (
             h3_index TEXT PRIMARY KEY,
+            resolution INTEGER NOT NULL,
             population INTEGER NOT NULL,
             lat REAL NOT NULL,
             lng REAL NOT NULL,
@@ -72,10 +83,12 @@ def create_output_db():
             max_lng REAL NOT NULL
         )
     """)
+    c.execute("CREATE INDEX idx_resolution ON hexagons(resolution)")
     c.execute("CREATE INDEX idx_population ON hexagons(population)")
     c.execute("CREATE INDEX idx_lat ON hexagons(lat)")
     c.execute("CREATE INDEX idx_lng ON hexagons(lng)")
     c.execute("CREATE INDEX idx_bbox ON hexagons(min_lat, max_lat, min_lng, max_lng)")
+    c.execute("CREATE INDEX idx_res_bbox ON hexagons(resolution, min_lat, max_lat, min_lng, max_lng)")
     conn.commit()
     print("  Schema ready.\n")
     return conn
@@ -122,8 +135,8 @@ def get_column_map(gpkg_conn, table_name):
     return {row[1].lower(): row[1] for row in c.fetchall()}
 
 
-def import_kontur(gpkg_path, out_conn):
-    print(f"Opening GeoPackage: {gpkg_path}")
+def import_kontur(gpkg_path, out_conn, resolution):
+    print(f"Opening GeoPackage (R{resolution}): {gpkg_path}")
     gpkg_conn = sqlite3.connect(gpkg_path)
 
     table_name = find_feature_table(gpkg_conn)
@@ -149,7 +162,7 @@ def import_kontur(gpkg_path, out_conn):
 
     c_src.execute(f'SELECT "{h3_col}", "{pop_col}" FROM "{table_name}"')
 
-    with tqdm(total=total_rows, desc="Importing", unit="hex") as pbar:
+    with tqdm(total=total_rows, desc=f"Importing R{resolution}", unit="hex") as pbar:
         for h3_raw, pop in c_src:
             pbar.update(1)
 
@@ -167,11 +180,11 @@ def import_kontur(gpkg_path, out_conn):
             lat, lng = h3.cell_to_latlng(h3_index)
             min_lat, max_lat, min_lng, max_lng = get_hex_bbox(h3_index)
 
-            batch.append((h3_index, population, lat, lng, min_lat, max_lat, min_lng, max_lng))
+            batch.append((h3_index, resolution, population, lat, lng, min_lat, max_lat, min_lng, max_lng))
 
             if len(batch) >= batch_size:
                 c_out.executemany(
-                    "INSERT OR REPLACE INTO hexagons VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT OR REPLACE INTO hexagons VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     batch
                 )
                 out_conn.commit()
@@ -180,7 +193,7 @@ def import_kontur(gpkg_path, out_conn):
 
     if batch:
         c_out.executemany(
-            "INSERT OR REPLACE INTO hexagons VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO hexagons VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             batch
         )
         out_conn.commit()
@@ -188,15 +201,15 @@ def import_kontur(gpkg_path, out_conn):
 
     gpkg_conn.close()
 
-    # Stats
-    c_out.execute("SELECT COUNT(*) FROM hexagons")
+    # Stats for this resolution
+    c_out.execute("SELECT COUNT(*) FROM hexagons WHERE resolution = ?", (resolution,))
     total = c_out.fetchone()[0]
-    c_out.execute("SELECT MAX(population) FROM hexagons")
+    c_out.execute("SELECT MAX(population) FROM hexagons WHERE resolution = ?", (resolution,))
     max_pop = c_out.fetchone()[0]
-    c_out.execute("SELECT SUM(population) FROM hexagons")
+    c_out.execute("SELECT SUM(population) FROM hexagons WHERE resolution = ?", (resolution,))
     total_pop = c_out.fetchone()[0]
 
-    print(f"\nImport complete:")
+    print(f"\nR{resolution} import complete:")
     print(f"  Inserted:              {inserted:>12,}")
     print(f"  Skipped (pop=0/null):  {skipped:>12,}")
     print(f"  Total hexagons in DB:  {total:>12,}")
@@ -213,20 +226,28 @@ def main():
     print(f"Output database:  {DB_PATH}")
     print()
 
-    if not os.path.exists(GPKG_GZ_PATH):
-        download_file(KONTUR_URL, GPKG_GZ_PATH)
-    else:
-        print(f"Already downloaded: {GPKG_GZ_PATH}\n")
-
-    if not os.path.exists(GPKG_PATH):
-        decompress_gz(GPKG_GZ_PATH, GPKG_PATH)
-    else:
-        print(f"Already decompressed: {GPKG_PATH}\n")
-
     out_conn = create_output_db()
-    import_kontur(GPKG_PATH, out_conn)
-    out_conn.close()
 
+    for res, cfg in sorted(DATASETS.items()):
+        label = f"R{res}"
+        print(f"{'-' * 60}")
+        print(f"  Dataset: {label}")
+        print(f"{'-' * 60}")
+
+        if not os.path.exists(cfg['gz_path']):
+            download_file(cfg['url'], cfg['gz_path'], label)
+        else:
+            print(f"Already downloaded: {cfg['gz_path']}\n")
+
+        if not os.path.exists(cfg['gpkg_path']):
+            decompress_gz(cfg['gz_path'], cfg['gpkg_path'])
+        else:
+            print(f"Already decompressed: {cfg['gpkg_path']}\n")
+
+        import_kontur(cfg['gpkg_path'], out_conn, res)
+        print()
+
+    out_conn.close()
     print(f"\nDone. Database saved to: {DB_PATH}")
 
 
