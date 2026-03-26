@@ -18,4 +18,4 @@ node_modules/
 Thumbs.db
 .gstack/
 .ipynb_checkpoints/
-.code-workspace
+*.code-workspace
