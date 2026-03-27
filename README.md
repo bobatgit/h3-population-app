@@ -50,7 +50,7 @@ Colours are keyed to **density (pop/km²)** — zoom-invariant across R4 and R6.
 | `static/index.html` | Single-page frontend |
 | `static/vendor/` | Vendored Leaflet 1.9.4 + Leaflet.draw 1.0.4 |
 | `build_database.py` | Rebuild the database from Kontur source data |
-| `Dockerfile` | Container build for Cloud Run |
+| `Dockerfile` | Container build for Cloud Run — gunicorn gthread workers (2×4 threads) |
 | `deploy.sh` | Cloud Run deployment script |
 | `DESIGN.md` | Design system — colours, typography, spacing, component patterns |
 

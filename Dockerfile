@@ -21,9 +21,8 @@ COPY hex_population.db .
 ENV PORT=8080
 EXPOSE 8080
 
-# gunicorn with 4 workers handles concurrent requests correctly.
-# Flask's dev server (python server.py) must NOT be used in production.
-# --timeout 300: sync workers send no heartbeat during NDJSON streaming, so the
-# arbiter would kill them at the default 60s — causing "Error loading tiles" at ~65K tiles.
-# 300s matches the Cloud Run request timeout ceiling.
-CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "4", "--timeout", "300", "server:app"]
+# gthread workers: each worker runs multiple threads, handling concurrent requests
+# without blocking. Unlike sync workers, threads send heartbeats during streaming,
+# so gunicorn's arbiter won't kill workers mid-NDJSON-stream.
+# 2 workers × 4 threads = 8 concurrent request slots.
+CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--worker-class", "gthread", "--workers", "2", "--threads", "4", "--timeout", "300", "server:app"]
