@@ -547,7 +547,9 @@
         ];
 
         // ── State ──────────────────────────────────────────────────────────
-        let activeBands      = { d1:true, d2:true, d3:true, d4:true, d5:true, d6:true, d7:true };
+        // d1/d2/d3 off by default — sparse/rural bands add millions of low-value tiles on startup.
+        // Only d4–d7 (≥500/km²) load initially; users opt in to d1–d3 explicitly.
+        let activeBands      = { d1:false, d2:false, d3:false, d4:true, d5:true, d6:true, d7:true };
         let activeResolution = 4;
         let hexLayer         = null;
         let loadTimeout      = null;
