@@ -44,20 +44,35 @@
             margin-bottom: 6px;
         }
 
-        /* Tier pills */
-        .tier-toggles { display: flex; gap: 5px; }
-        .tier-btn {
-            flex: 1; padding: 6px 2px;
-            border: 2px solid transparent; border-radius: 20px;
-            font-size: 12px; font-weight: 700; cursor: pointer;
-            color: white; text-shadow: 0 1px 2px rgba(0,0,0,0.25);
-            transition: opacity 0.15s; text-align: center;
+        /* Density pills — compact vertical stack */
+        .density-pills { display: flex; flex-direction: column; gap: 2px; }
+        .density-pill {
+            display: flex; align-items: center;
+            padding: 2px 7px; border-radius: 10px;
+            font-size: 10px; font-weight: 600;
+            color: white; cursor: pointer; line-height: 1.4;
+            border: none; text-align: left;
+            transition: opacity 0.15s;
         }
-        .tier-btn[data-tier="low"]  { background: #f0c080; border-color: #f0c080; }
-        .tier-btn[data-tier="mid"]  { background: #d06020; border-color: #d06020; }
-        .tier-btn[data-tier="high"] { background: #8b1a1a; border-color: #8b1a1a; }
-        .tier-btn.inactive          { opacity: 0.28; }
-        .tier-btn:hover             { filter: brightness(1.1); }
+        .density-pill.inactive { opacity: 0.28; }
+        .density-pill:hover    { filter: brightness(1.1); }
+        .density-pill em {
+            font-size: 9px; color: rgba(255,255,255,0.65);
+            margin-left: auto; font-style: italic;
+        }
+
+        /* Streaming indicator */
+        .stream-indicator {
+            display: flex; align-items: center; gap: 5px;
+            font-size: 10px; color: #059669; font-style: italic;
+            margin-top: 5px;
+        }
+        .stream-dot {
+            width: 6px; height: 6px; border-radius: 50%;
+            background: #059669; flex-shrink: 0;
+        }
+        .stream-indicator.loading .stream-dot { animation: sdot 1s infinite; }
+        @keyframes sdot { 0%,100%{opacity:1} 50%{opacity:0.25} }
 
         /* Resolution pills */
         .res-toggles { display: flex; gap: 5px; }
@@ -70,26 +85,6 @@
         }
         .res-btn.active { background: #0d9488; color: white; }
         .res-btn:hover  { filter: brightness(0.96); }
-
-        .notice-danger { font-size: 11px; color: #dc2626; margin-top: 5px; line-height: 1.4; }
-
-        /* Slider */
-        .slider-row { display: flex; align-items: center; gap: 8px; }
-        .slider-row input[type="range"] {
-            flex: 1; height: 5px;
-            -webkit-appearance: none; background: #e5e7eb;
-            border-radius: 3px; outline: none;
-        }
-        .slider-row input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none; width: 15px; height: 15px;
-            background: #0d9488; border-radius: 50%; cursor: pointer;
-        }
-        .slider-val {
-            min-width: 36px; text-align: right;
-            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
-            font-size: 12px; font-weight: 700; color: #0d9488;
-        }
-        .info-text { font-size: 11px; color: #9ca3af; margin-top: 4px; }
 
         /* Buttons */
         .btn {
@@ -117,7 +112,7 @@
             text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px;
         }
         .region-list {
-            max-height: 180px; overflow-y: auto;
+            max-height: 220px; overflow-y: auto;
             border: 1px solid #e5e7eb; border-radius: 6px; background: white;
         }
         .region-row {
@@ -127,6 +122,7 @@
         }
         .region-row:last-child { border-bottom: none; }
         .region-row:hover .region-delete { opacity: 1; }
+        .region-row.highlighted .region-row-name { color: #0d9488; }
         .region-check-label {
             display: flex; align-items: center; justify-content: center;
             min-width: 22px; min-height: 32px; cursor: pointer; flex-shrink: 0;
@@ -134,22 +130,41 @@
         .region-check { cursor: pointer; accent-color: #0d9488; }
         .region-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
         .region-row-body { flex: 1; cursor: pointer; min-width: 0; }
+        .region-name-wrap { display: flex; align-items: center; gap: 3px; min-width: 0; }
         .region-row-name {
             font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
             font-size: 12px; font-weight: 600; color: #111827; line-height: 1.3;
+            min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .region-rename-btn {
+            background: none; border: none; cursor: pointer; flex-shrink: 0;
+            font-size: 11px; color: #9ca3af; opacity: 0; padding: 0 2px; line-height: 1;
+            transition: opacity 0.15s, color 0.15s;
+        }
+        .region-row:hover .region-rename-btn { opacity: 1; }
+        .region-rename-btn:hover { color: #0d9488; }
+        .region-name-input {
+            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
+            font-size: 12px; font-weight: 600; color: #111827;
+            border: 1.5px solid #0d9488; border-radius: 3px;
+            padding: 0 4px; outline: none; width: 100%; background: white; line-height: 1.5;
         }
         .region-row-meta { font-size: 10px; color: #6b7280; margin-top: 1px; }
 
-        /* Tier histogram */
+        /* 7-band histogram */
         .tier-histogram {
             display: flex; border-radius: 3px; overflow: hidden;
             background: #f3f4f6; margin-top: 3px;
         }
         .tier-histogram--inline { height: 7px; }
         .hist-bar { transition: width 0.2s ease; }
-        .hist-bar.low  { background: #f0c080; }
-        .hist-bar.mid  { background: #d06020; }
-        .hist-bar.high { background: #8b1a1a; }
+        .hist-bar.d1 { background: #c8b890; }
+        .hist-bar.d2 { background: #f0c080; }
+        .hist-bar.d3 { background: #e09840; }
+        .hist-bar.d4 { background: #d06020; }
+        .hist-bar.d5 { background: #b84010; }
+        .hist-bar.d6 { background: #982010; }
+        .hist-bar.d7 { background: #8b1a1a; }
 
         .region-delete {
             position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
@@ -176,28 +191,79 @@
         }
         .legend-sub { font-size: 10px; color: #d1d5db; margin-top: 3px; }
 
-        /* ── Stats bar ─────────────────────────────────────────────────── */
-        .stats-bar {
-            position: absolute; bottom: 24px; left: 260px; right: 10px;
-            background: rgba(255,255,255,0.93); backdrop-filter: blur(3px);
-            border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,0.15);
-            z-index: 1000; display: flex; align-items: center;
-            padding: 8px 14px; min-height: 50px;
+        /* ── Stats card (right side) ───────────────────────────────────── */
+        .stats-card {
+            position: absolute; top: 10px; right: 10px;
+            background: #f7f8fa; padding: 14px;
+            border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            border: 1px solid #e5e7eb;
+            z-index: 1000; width: 270px;
+            max-height: calc(100vh - 30px); overflow-y: auto;
+            display: none;
         }
-        .stat-group { display: flex; flex-direction: column; align-items: center; flex: 1; }
-        .stat-value {
+        .stats-card-header {
+            display: flex; align-items: center; gap: 7px;
+            margin-bottom: 10px; padding-bottom: 8px;
+            border-bottom: 2px solid #0d9488;
+        }
+        .stats-card-swatch { width: 11px; height: 11px; border-radius: 2px; flex-shrink: 0; }
+        .stats-card-name {
             font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
-            font-size: 15px; font-weight: 700; color: #111827; line-height: 1;
+            font-size: 13px; font-weight: 700; color: #111827; flex: 1;
         }
-        .stat-label {
+        .stats-card-close {
+            background: none; border: none; cursor: pointer;
+            font-size: 16px; color: #6b7280; line-height: 1; padding: 0 2px;
+        }
+        .stats-card-close:hover { color: #111827; }
+        .stats-chips { display: flex; gap: 5px; margin-bottom: 10px; flex-wrap: wrap; }
+        .stats-chip {
+            padding: 2px 8px; border-radius: 10px;
+            background: #f0fdf8; color: #0d9488;
+            font-size: 10px; font-weight: 700; border: 1px solid #5eead4;
+        }
+        .stats-section-label {
+            font-size: 10px; font-weight: 700; color: #6b7280;
+            text-transform: uppercase; letter-spacing: 0.6px;
+            margin-bottom: 5px; margin-top: 10px;
+        }
+        .stats-hist-row { display: flex; align-items: center; gap: 5px; margin-bottom: 2px; }
+        .stats-hist-label {
+            font-size: 9px; color: #6b7280; width: 58px; flex-shrink: 0;
+            text-align: right;
+            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
+        }
+        .stats-hist-track { flex: 1; background: #f3f4f6; border-radius: 2px; height: 10px; }
+        .stats-hist-fill  { height: 100%; border-radius: 2px; }
+        .stats-hist-count {
+            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
+            font-size: 9px; color: #374151; width: 30px; text-align: right; flex-shrink: 0;
+        }
+        .stats-table { width: 100%; border-collapse: collapse; }
+        .stats-table thead th {
+            font-size: 9px; color: #9ca3af; text-transform: uppercase;
+            letter-spacing: 0.4px; padding: 3px 5px; text-align: center;
+            border-bottom: 1px solid #f3f4f6;
+        }
+        .stats-table thead th:first-child { text-align: left; }
+        .stats-table td {
+            padding: 3px 5px; text-align: center;
+            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
+            font-size: 11px; color: #111827;
+        }
+        .stats-table td:first-child {
+            font-family: -apple-system, sans-serif;
+            font-size: 10px; color: #6b7280; text-align: left;
+        }
+        .stats-table tr.total-row td { color: #0d9488; font-weight: 700; }
+        .stats-footer {
+            margin-top: 10px; padding-top: 8px;
+            border-top: 1px solid #f3f4f6;
             font-size: 10px; color: #9ca3af;
-            text-transform: uppercase; letter-spacing: 0.4px; margin-top: 3px;
         }
-        .stat-sep { width: 1px; height: 28px; background: #e5e7eb; flex-shrink: 0; }
-        .stat-notice {
-            font-size: 11px; color: #dc2626; font-style: italic;
-            padding-left: 12px; border-left: 1px solid #e5e7eb;
-            margin-left: 4px; white-space: nowrap;
+        .stats-empty {
+            font-size: 11px; color: #9ca3af; font-style: italic;
+            text-align: center; padding: 12px 0;
         }
 
         /* ── Compare card ──────────────────────────────────────────────── */
@@ -205,7 +271,7 @@
             position: absolute; top: 10px; right: 10px;
             background: white; padding: 14px;
             border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.2);
-            z-index: 1000; width: 250px;
+            z-index: 1000; width: 390px;
             max-height: calc(100vh - 30px); overflow-y: auto;
             display: none;
         }
@@ -220,72 +286,71 @@
         }
         .compare-close:hover { color: #111827; }
 
-        .compare-block { margin-bottom: 8px; }
-        .compare-block-header { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-        .compare-swatch { width: 11px; height: 11px; border-radius: 2px; flex-shrink: 0; }
+        .compare-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
         .compare-name {
             font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
-            font-size: 13px; font-weight: 700; color: #111827;
+            font-size: 12px; font-weight: 700; color: #111827;
+        }
+        .compare-res-chip {
+            font-size: 9px; color: #0d9488; font-weight: 700;
+            background: #f0fdf8; border: 1px solid #5eead4;
+            border-radius: 6px; padding: 1px 5px; margin-left: auto; flex-shrink: 0;
         }
 
-        .compare-stats { padding-left: 17px; }
-        .rstat {
-            display: flex; justify-content: space-between; align-items: baseline;
-            font-size: 12px; color: #6b7280; margin-bottom: 3px;
+        /* Region header rows + histograms */
+        .compare-region-hdr {
+            display: flex; align-items: center; gap: 6px;
+            margin-bottom: 4px;
         }
-        .rstat-val {
+        .compare-ab-label {
+            font-size: 15px; font-weight: 800; color: #111827;
+            line-height: 1; min-width: 12px; flex-shrink: 0;
+        }
+        .compare-hist-bar { height: 10px; margin-bottom: 10px; }
+
+        /* Full stats table */
+        .compare-table {
+            width: 100%; border-collapse: collapse; margin-top: 4px;
+            font-size: 11px;
+        }
+        .compare-table thead th {
+            padding: 4px 6px; text-align: right;
+            border-bottom: 2px solid #e5e7eb; vertical-align: bottom;
+            font-size: 9px; color: #9ca3af; font-weight: 400;
+            font-family: 'Menlo','Monaco','Consolas',monospace;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px;
+        }
+        .compare-table thead th.ct-label { text-align: left; width: 54px; color: transparent; }
+        .compare-table thead th.ct-d {
+            font-size: 10px; font-weight: 700; color: #6b7280;
+            font-family: -apple-system, sans-serif; letter-spacing: 0.2px;
+        }
+        .compare-table td {
+            padding: 2px 6px; text-align: right;
             font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
-            font-size: 13px; font-weight: 700; color: #111827;
+            color: #111827; white-space: nowrap;
         }
-
-        .compare-tier-rows { padding-left: 17px; margin-top: 5px; }
-        .compare-tier-row {
-            display: flex; align-items: center; gap: 5px;
-            font-size: 11px; color: #6b7280; margin-bottom: 2px;
+        .compare-table tbody tr:nth-child(even) td { background: #f9fafb; }
+        .compare-table td.ct-label {
+            font-family: -apple-system, sans-serif;
+            font-size: 10px; color: #6b7280; text-align: left;
         }
-        .compare-tier-row span:last-child {
-            margin-left: auto;
-            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
-            color: #374151;
+        .compare-table td.ct-d { color: #6b7280; font-size: 10px; }
+        .compare-table td.ct-pos { color: #059669; }
+        .compare-table td.ct-neg { color: #dc2626; }
+        .compare-table tr.ct-section-hdr td {
+            background: #0d9488; color: white;
+            font-family: -apple-system, sans-serif;
+            font-size: 9px; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 0.8px;
+            padding: 4px 6px; text-align: left;
         }
-        .tier-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-        .tier-dot.low  { background: #f0c080; }
-        .tier-dot.mid  { background: #d06020; }
-        .tier-dot.high { background: #8b1a1a; }
-
-        .compare-hist { padding-left: 17px; margin-top: 5px; }
-        .compare-hist .tier-histogram { height: 10px; }
-
-        /* Delta row */
-        .compare-delta {
-            background: #f7f8fa; border-radius: 5px; padding: 7px 9px; margin: 8px 0;
-        }
-        .delta-row {
-            display: flex; align-items: baseline; gap: 4px;
-            font-size: 11px; margin-bottom: 4px;
-        }
-        .delta-row:last-child { margin-bottom: 0; }
-        .delta-label { color: #6b7280; min-width: 52px; flex-shrink: 0; }
-        .delta-vals {
-            flex: 1; display: flex; align-items: baseline;
-            gap: 3px; flex-wrap: wrap;
-        }
-        .delta-a, .delta-b {
-            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
-            font-size: 11px; font-weight: 600; color: #374151;
-        }
-        .delta-arrow { color: #9ca3af; font-size: 10px; }
-        .delta-pct   { font-size: 10px; color: #6b7280; font-style: italic; }
-
-        .equal-area-note {
-            font-size: 10px; color: #0d9488; font-style: italic;
-            text-align: center; margin-top: 8px; padding-top: 7px;
-            border-top: 1px solid #f3f4f6;
-        }
+        /* Stripe override — section headers always teal */
+        .compare-table tr.ct-section-hdr:nth-child(even) td { background: #0d9488; }
 
         /* ── Toast ─────────────────────────────────────────────────────── */
         .app-toast {
-            position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+            position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%);
             background: #1f2937; color: white; border-radius: 6px;
             padding: 9px 14px; font-size: 12px; z-index: 2000;
             white-space: nowrap; max-width: 320px;
@@ -306,13 +371,10 @@
             font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
             color: #111827; font-size: 13px;
         }
-        .tier-chip {
+        .density-chip {
             font-size: 11px; font-weight: 700; padding: 1px 6px;
-            border-radius: 3px; border-left: 3px solid currentColor;
+            border-radius: 3px; color: white;
         }
-        .tier-chip.tier-low  { color: #c48000; }
-        .tier-chip.tier-mid  { color: #d06020; }
-        .tier-chip.tier-high { color: #8b1a1a; }
 
         /* ── Hex tooltip ───────────────────────────────────────────────── */
         .leaflet-tooltip.hex-tip {
@@ -320,6 +382,8 @@
             font-size: 12px; line-height: 1.7; pointer-events: none;
             border: 1px solid #e5e7eb; box-shadow: 0 2px 8px rgba(0,0,0,0.1);
         }
+        /* Hide tooltips while draw mode is active */
+        .leaflet-container.drawing-active .leaflet-tooltip { display: none !important; }
 
         /* ── Mobile ────────────────────────────────────────────────────── */
         .mobile-toggle {
@@ -336,9 +400,9 @@
                 width: calc(100vw - 20px); max-height: calc(100vh - 76px);
             }
             .control-panel.panel-open { display: block; }
-            .stats-bar { left: 10px; }
             .region-list { max-height: 160px; }
-            .compare-card { max-width: calc(100vw - 20px); }
+            .compare-card { max-width: calc(100vw - 20px); width: calc(100vw - 20px); }
+            .stats-card   { display: none !important; }
         }
     </style>
 </head>
@@ -352,15 +416,20 @@
         <h2>H3 Population Explorer</h2>
 
         <div class="control-group">
-            <label>Population Tier</label>
-            <div class="tier-toggles">
-                <button class="tier-btn" data-tier="low">Low</button>
-                <button class="tier-btn" data-tier="mid">Mid</button>
-                <button class="tier-btn" data-tier="high">High</button>
+            <label>Density (pop / km²)</label>
+            <div class="density-pills" id="densityPills">
+                <button class="density-pill inactive" data-band="d1" style="background:#c8b890;color:#3a2010">&lt; 9 <em>very sparse</em></button>
+                <button class="density-pill inactive" data-band="d2" style="background:#f0c080;color:#4a2000">10 – 99</button>
+                <button class="density-pill inactive" data-band="d3" style="background:#e09840">100 – 499</button>
+                <button class="density-pill" data-band="d4" style="background:#d06020">500 – 999</button>
+                <button class="density-pill" data-band="d5" style="background:#b84010">1,000 – 4,999</button>
+                <button class="density-pill" data-band="d6" style="background:#982010">5,000 – 10,000</button>
+                <button class="density-pill" data-band="d7" style="background:#8b1a1a">&gt; 10,000 <em>urban core</em></button>
             </div>
-            <p class="notice-danger" id="denseTierNotice" style="display:none">
-                High only — medium-density areas hidden
-            </p>
+            <div class="stream-indicator" id="streamIndicator">
+                <div class="stream-dot"></div>
+                <span id="streamStatus">tiles render as they load</span>
+            </div>
         </div>
 
         <div class="control-group">
@@ -369,15 +438,6 @@
                 <button class="res-btn active" data-res="4">R4 ~1770 km²</button>
                 <button class="res-btn" data-res="6">R6 ~36 km²</button>
             </div>
-        </div>
-
-        <div class="control-group">
-            <label>Tile Limit</label>
-            <div class="slider-row">
-                <input type="range" id="limitSlider" min="0" max="5000" value="5000" step="50">
-                <span class="slider-val" id="limitValue">5000</span>
-            </div>
-            <p class="info-text">Higher = more detail, slower load</p>
         </div>
 
         <button class="btn btn-primary" id="addRegionBtn">+ Add Region</button>
@@ -397,129 +457,72 @@
         <button class="btn btn-secondary" id="shareBtn">Copy Link</button>
 
         <div class="legend">
-            <div class="legend-title">Population Tier</div>
+            <div class="legend-title">Density scale</div>
             <div class="legend-tiers">
+                <div class="legend-tier-block" style="background:#c8b890"></div>
                 <div class="legend-tier-block" style="background:#f0c080"></div>
+                <div class="legend-tier-block" style="background:#e09840"></div>
                 <div class="legend-tier-block" style="background:#d06020"></div>
+                <div class="legend-tier-block" style="background:#b84010"></div>
+                <div class="legend-tier-block" style="background:#982010"></div>
                 <div class="legend-tier-block" style="background:#8b1a1a"></div>
             </div>
             <div class="legend-labels">
-                <span>Low</span><span>Mid</span><span>High</span>
+                <span>&lt;9</span><span>100</span><span>500</span><span>1k</span><span>5k</span><span>&gt;10k</span>
             </div>
-            <div class="legend-sub" id="legendSub">&lt;100K &nbsp;·&nbsp; 100K–1M &nbsp;·&nbsp; &gt;1M per tile</div>
+            <div class="legend-sub">pop / km² &nbsp;&middot;&nbsp; consistent across R4 and R6</div>
         </div>
     </div>
 
-    <!-- Stats bar: bottom -->
-    <div class="stats-bar">
-        <div class="stat-group">
-            <span class="stat-value" id="statTiles">—</span>
-            <span class="stat-label">Tiles</span>
+    <!-- Stats card: top-right, opens on region row click -->
+    <div class="stats-card" id="statsCard">
+        <div class="stats-card-header">
+            <div class="stats-card-swatch" id="statsCardSwatch"></div>
+            <span class="stats-card-name" id="statsCardName"></span>
+            <button class="stats-card-close" id="statsCardClose" aria-label="Close stats">&times;</button>
         </div>
-        <div class="stat-sep"></div>
-        <div class="stat-group">
-            <span class="stat-value" id="statPop">—</span>
-            <span class="stat-label">Population</span>
-        </div>
-        <div class="stat-sep"></div>
-        <div class="stat-group">
-            <span class="stat-value" id="statDensity">—</span>
-            <span class="stat-label">Avg /km²</span>
-        </div>
-        <span class="stat-notice" id="statNotice" style="display:none"></span>
+        <div class="stats-chips" id="statsCardChips"></div>
+        <div id="statsCardBody"></div>
     </div>
 
     <!-- Compare card: top-right -->
     <div class="compare-card" id="compareCard">
         <div class="compare-card-header">
             <h3>Region Comparison</h3>
-            <button class="compare-close" id="compareClose" aria-label="Close comparison">×</button>
+            <button class="compare-close" id="compareClose" aria-label="Close comparison">&times;</button>
         </div>
 
-        <!-- Region A block -->
-        <div class="compare-block">
-            <div class="compare-block-header">
-                <div class="compare-swatch" id="aNameSwatch"></div>
-                <span class="compare-name" id="aName"></span>
-            </div>
-            <div class="compare-stats">
-                <div class="rstat"><span>Tiles</span><span class="rstat-val" id="aTiles"></span></div>
-                <div class="rstat"><span>Population</span><span class="rstat-val" id="aPop"></span></div>
-                <div class="rstat"><span>Avg /km²</span><span class="rstat-val" id="aDensity"></span></div>
-                <div class="rstat"><span>Viewport share</span><span class="rstat-val" id="aShare"></span></div>
-            </div>
-            <div class="compare-tier-rows">
-                <div class="compare-tier-row"><span class="tier-dot low"></span><span>Low</span><span id="aTierLow"></span></div>
-                <div class="compare-tier-row"><span class="tier-dot mid"></span><span>Mid</span><span id="aTierMid"></span></div>
-                <div class="compare-tier-row"><span class="tier-dot high"></span><span>High</span><span id="aTierHigh"></span></div>
-            </div>
-            <div class="compare-hist">
-                <div class="tier-histogram" id="aHistogram">
-                    <div class="hist-bar low"  style="width:0%"></div>
-                    <div class="hist-bar mid"  style="width:0%"></div>
-                    <div class="hist-bar high" style="width:0%"></div>
-                </div>
-            </div>
+        <!-- Region A header + histogram -->
+        <div class="compare-region-hdr">
+            <span class="compare-ab-label">A</span>
+            <div class="compare-swatch" id="aNameSwatch"></div>
+            <span class="compare-name" id="aName"></span>
+            <span class="compare-res-chip" id="aResChip"></span>
         </div>
+        <div class="tier-histogram compare-hist-bar" id="aHistogram"></div>
 
-        <!-- Delta -->
-        <div class="compare-delta">
-            <div class="delta-row">
-                <span class="delta-label">Pop</span>
-                <span class="delta-vals">
-                    <span class="delta-a" id="deltaPopA"></span>
-                    <span class="delta-arrow">↔</span>
-                    <span class="delta-b" id="deltaPopB"></span>
-                    <span class="delta-pct" id="deltaPopPct"></span>
-                </span>
-            </div>
-            <div class="delta-row">
-                <span class="delta-label">Tiles</span>
-                <span class="delta-vals">
-                    <span class="delta-a" id="deltaTileA"></span>
-                    <span class="delta-arrow">↔</span>
-                    <span class="delta-b" id="deltaTileB"></span>
-                    <span class="delta-pct" id="deltaTilePct"></span>
-                </span>
-            </div>
-            <div class="delta-row">
-                <span class="delta-label">Dense</span>
-                <span class="delta-vals">
-                    <span class="delta-a" id="deltaHighA"></span>
-                    <span class="delta-arrow">↔</span>
-                    <span class="delta-b" id="deltaHighB"></span>
-                    <span class="delta-pct" id="deltaHighMult"></span>
-                </span>
-            </div>
+        <!-- Region B header + histogram -->
+        <div class="compare-region-hdr">
+            <span class="compare-ab-label">B</span>
+            <div class="compare-swatch" id="bNameSwatch"></div>
+            <span class="compare-name" id="bName"></span>
+            <span class="compare-res-chip" id="bResChip"></span>
         </div>
+        <div class="tier-histogram compare-hist-bar" id="bHistogram"></div>
 
-        <!-- Region B block -->
-        <div class="compare-block">
-            <div class="compare-block-header">
-                <div class="compare-swatch" id="bNameSwatch"></div>
-                <span class="compare-name" id="bName"></span>
-            </div>
-            <div class="compare-stats">
-                <div class="rstat"><span>Tiles</span><span class="rstat-val" id="bTiles"></span></div>
-                <div class="rstat"><span>Population</span><span class="rstat-val" id="bPop"></span></div>
-                <div class="rstat"><span>Avg /km²</span><span class="rstat-val" id="bDensity"></span></div>
-                <div class="rstat"><span>Viewport share</span><span class="rstat-val" id="bShare"></span></div>
-            </div>
-            <div class="compare-tier-rows">
-                <div class="compare-tier-row"><span class="tier-dot low"></span><span>Low</span><span id="bTierLow"></span></div>
-                <div class="compare-tier-row"><span class="tier-dot mid"></span><span>Mid</span><span id="bTierMid"></span></div>
-                <div class="compare-tier-row"><span class="tier-dot high"></span><span>High</span><span id="bTierHigh"></span></div>
-            </div>
-            <div class="compare-hist">
-                <div class="tier-histogram" id="bHistogram">
-                    <div class="hist-bar low"  style="width:0%"></div>
-                    <div class="hist-bar mid"  style="width:0%"></div>
-                    <div class="hist-bar high" style="width:0%"></div>
-                </div>
-            </div>
-        </div>
+        <!-- Full stats table -->
+        <table class="compare-table">
+            <thead>
+                <tr>
+                    <th class="ct-label"></th>
+                    <th class="ct-d" id="compareHeadA">A</th>
+                    <th class="ct-d" id="compareHeadB">B</th>
+                    <th class="ct-d">B &minus; A</th>
+                </tr>
+            </thead>
+            <tbody id="compareTableBody"></tbody>
+        </table>
 
-        <div class="equal-area-note">Equal-area hexagons — comparisons are fair</div>
     </div>
 
     <script src="/static/vendor/leaflet.js"></script>
@@ -528,12 +531,15 @@
         // ── Constants ──────────────────────────────────────────────────────
         const H3_CELL_AREAS = { 4: 1770.3, 6: 36.13 };
 
-        const TIERS = {
-            low:  { min: 1,       max: 99999,   color: '#f0c080' },
-            mid:  { min: 100000,  max: 999999,  color: '#d06020' },
-            high: { min: 1000000, max: Infinity, color: '#8b1a1a' }
-        };
-        const TIER_ORDER = ['low', 'mid', 'high'];
+        const DENSITY_BANDS = [
+            { key: 'd1', label: '< 9',            min: 0,     max: 9,        color: '#c8b890', textColor: '#3a2010' },
+            { key: 'd2', label: '10 \u2013 99',    min: 10,    max: 99,       color: '#f0c080', textColor: '#4a2000' },
+            { key: 'd3', label: '100 \u2013 499',  min: 100,   max: 499,      color: '#e09840' },
+            { key: 'd4', label: '500 \u2013 999',  min: 500,   max: 999,      color: '#d06020' },
+            { key: 'd5', label: '1,000 \u2013 4,999', min: 1000, max: 4999,   color: '#b84010' },
+            { key: 'd6', label: '5,000 \u2013 10,000', min: 5000, max: 10000, color: '#982010' },
+            { key: 'd7', label: '> 10,000',        min: 10001, max: Infinity, color: '#8b1a1a' },
+        ];
 
         const REGION_COLORS = [
             '#ff7800', '#0d9488', '#2ecc71', '#9b59b6', '#e74c3c',
@@ -541,13 +547,16 @@
         ];
 
         // ── State ──────────────────────────────────────────────────────────
-        let activeTiers      = { low: true, mid: true, high: true };
+        let activeBands      = { d1:false, d2:false, d3:false, d4:true, d5:true, d6:true, d7:true };
         let activeResolution = 4;
         let hexLayer         = null;
         let loadTimeout      = null;
-        let lastFeatures     = [];
+        let isStreaming          = false;
+        let regionLoading       = false;
+        let streamAbortCtrl     = null;
         let currentCellArea  = H3_CELL_AREAS[4];
-        let lastViewportPop  = 0;
+
+        const tileCache      = new Map();  // h3_index → GeoJSON feature object
 
         const regionHistory  = [];
         let regionCounter    = 0;
@@ -563,168 +572,265 @@
         }).addTo(map);
         drawnItems.addTo(map);
 
-        // ── Color / tier helpers ───────────────────────────────────────────
-        function getTierKey(pop) {
-            if (pop >= TIERS.high.min) return 'high';
-            if (pop >= TIERS.mid.min)  return 'mid';
-            return 'low';
+        // ── Density band helpers ───────────────────────────────────────────
+        function getDensityBand(density) {
+            for (const b of DENSITY_BANDS) {
+                // Use < b.max + 1 (not <=) to close float gaps between adjacent bands
+                if (density >= b.min && (b.max === Infinity || density < b.max + 1)) return b;
+            }
+            return DENSITY_BANDS[DENSITY_BANDS.length - 1];
         }
-        function getColor(pop) { return TIERS[getTierKey(pop)].color; }
-        function shouldShow(pop) { return activeTiers[getTierKey(pop)]; }
+        function featureDensity(f) {
+            return f.properties.population / (f.properties.cell_area_km2 ?? currentCellArea);
+        }
+        function getColor(f) { return getDensityBand(featureDensity(f)).color; }
+        function shouldShow(f) { return activeBands[getDensityBand(featureDensity(f)).key]; }
+
+        // ── Density → population API range ────────────────────────────────
+        function densityToPopRange(cellAreaKm2) {
+            const active = DENSITY_BANDS.filter(b => activeBands[b.key]);
+            if (active.length === 0) return { min_pop: 0, max_pop: 0 };
+            const minD = Math.min(...active.map(b => b.min));
+            const maxD = Math.max(...active.map(b => b.max === Infinity ? 1e9 : b.max));
+            return {
+                min_pop: Math.floor(minD * cellAreaKm2),
+                max_pop: maxD >= 1e9 ? 999999999 : Math.ceil(maxD * cellAreaKm2),
+            };
+        }
 
         // ── Formatting ─────────────────────────────────────────────────────
+        function escapeHtml(s) {
+            return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        }
+
         function fmt(n) {
+            if (n == null) return '\u2014';
+            if (n >= 1e9) return (n / 1e9).toFixed(1) + 'B';
             if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
             if (n >= 1e3) return (n / 1e3).toFixed(0) + 'K';
             return Math.round(n).toLocaleString();
         }
-        function fmtDensity(d) { return Math.round(d).toLocaleString(); }
-
-        function tierLabel(tierKey) {
-            const t = TIERS[tierKey];
-            // BUG GUARD: t.min=1 → (1/1000).toFixed(0) === '0', truthy in JS,
-            // so `'0' || '<1'` would NOT fall back. Use explicit numeric check.
-            const minLabel = t.min < 1000 ? '<1' : (t.min / 1000).toFixed(0);
-            const maxLabel = t.max === Infinity ? '+' : `\u2013${(t.max / 1000).toFixed(0)}k`;
-            return `${tierKey.charAt(0).toUpperCase() + tierKey.slice(1)} ${minLabel}k${maxLabel}`;
+        function fmtDensity(d) {
+            if (d == null) return '\u2014';
+            return Math.round(d).toLocaleString();
         }
 
-        // ── Tier API range ─────────────────────────────────────────────────
-        function tierApiMin() {
-            for (const t of TIER_ORDER) if (activeTiers[t]) return TIERS[t].min;
-            return 0;
-        }
-        function tierApiMax() {
-            for (let i = TIER_ORDER.length - 1; i >= 0; i--) {
-                const t = TIER_ORDER[i];
-                if (activeTiers[t]) return TIERS[t].max === Infinity ? 999999999 : TIERS[t].max;
+        // ── Tile cache ─────────────────────────────────────────────────────
+        // Returns true if feature was newly added
+        function cacheAdd(f) {
+            const key = f.properties.h3_index;
+            if (tileCache.has(key)) return false;
+            // Evict oldest 10K entries when cache exceeds 150K to prevent OOM
+            if (tileCache.size >= 150000) {
+                let n = 0;
+                for (const k of tileCache.keys()) {
+                    tileCache.delete(k);
+                    if (++n >= 10000) break;
+                }
             }
-            return 999999999;
+            tileCache.set(key, f);
+            return true;
         }
 
-        // ── Stats bar ──────────────────────────────────────────────────────
-        function updateStatsBar(features, loading) {
-            const tilesEl   = document.getElementById('statTiles');
-            const popEl     = document.getElementById('statPop');
-            const densityEl = document.getElementById('statDensity');
-            const noticeEl  = document.getElementById('statNotice');
+        // ── Leaflet layer factory ──────────────────────────────────────────
+        function makeLayerOpts() {
+            return {
+                filter: f => shouldShow(f),
+                style: f => {
+                    const c = getColor(f);
+                    return { fillColor: c, color: c, weight: 0.5, fillOpacity: 0.72 };
+                },
+                onEachFeature: (feature, layer) => {
+                    const p    = feature.properties;
+                    const area = p.cell_area_km2 ?? currentCellArea;
+                    const dens = p.population / area;
+                    const band = getDensityBand(dens);
 
+                    layer.bindTooltip(
+                        `<b style="font-size:14px">${p.population.toLocaleString()}</b> people<br>` +
+                        `<span style="color:#555;font-family:'Menlo','Monaco','Consolas',monospace;font-size:11px">${p.h3_index}</span><br>` +
+                        `R${activeResolution} \u00b7 ${area.toFixed(0)}\u202fkm\u00b2 \u00b7 ${fmtDensity(dens)}/km\u00b2`,
+                        { sticky: true, className: 'hex-tip' }
+                    );
+
+                    layer.on('mouseover', function() {
+                        this.setStyle({ weight: 2, fillOpacity: 0.92 });
+                    });
+                    layer.on('mouseout', function() {
+                        const c = getColor(feature);
+                        this.setStyle({ fillColor: c, color: c, weight: 0.5, fillOpacity: 0.72 });
+                    });
+
+                    layer.on('click', (e) => {
+                        if (drawHandler) return;
+                        L.DomEvent.stopPropagation(e);
+                        L.popup()
+                            .setLatLng(e.latlng)
+                            .setContent(
+                                `<div class="tile-popup">` +
+                                `<div class="popup-row"><span>H3 Index</span><code>${p.h3_index}</code></div>` +
+                                `<div class="popup-row"><span>Population</span><strong>${p.population.toLocaleString()}</strong></div>` +
+                                `<div class="popup-row"><span>Density</span><span class="density-chip" style="background:${band.color};color:${band.textColor ?? 'white'}">${fmtDensity(dens)}/km\u00b2</span></div>` +
+                                `<div class="popup-row"><span>Band</span><span>${band.label}</span></div>` +
+                                `<div class="popup-row"><span>Resolution</span><span>R${activeResolution}</span></div>` +
+                                `</div>`
+                            )
+                            .openOn(map);
+                    });
+                }
+            };
+        }
+
+        function rebuildLayer() {
+            if (hexLayer) map.removeLayer(hexLayer);
+            hexLayer = L.geoJSON([...tileCache.values()], makeLayerOpts()).addTo(map);
+        }
+
+        // ── Streaming indicator ────────────────────────────────────────────
+        function setStreaming(loading) {
+            isStreaming = loading;
+            const ind = document.getElementById('streamIndicator');
+            const txt = document.getElementById('streamStatus');
             if (loading) {
-                tilesEl.textContent   = 'Loading\u2026';
-                popEl.textContent     = '\u2014';
-                densityEl.textContent = '\u2014';
-                noticeEl.style.display = 'none';
-                return;
+                ind.classList.add('loading');
+                txt.textContent = 'loading\u2026';
+            } else {
+                ind.classList.remove('loading');
+                txt.textContent = tileCache.size.toLocaleString() + ' tiles cached';
             }
-
-            const vis       = features.filter(f => shouldShow(f.properties.population));
-            const count     = vis.length;
-            const totalPop  = vis.reduce((s, f) => s + f.properties.population, 0);
-            const totalArea = count * currentCellArea;
-            const avgDen    = totalArea > 0 ? totalPop / totalArea : 0;
-
-            lastViewportPop = totalPop;
-
-            tilesEl.textContent   = count.toLocaleString();
-            popEl.textContent     = fmt(totalPop);
-            densityEl.textContent = fmtDensity(avgDen);
-
-            const bounds = map.getBounds();
-            let msg = '';
-            if (bounds.getWest() > bounds.getEast()) {
-                msg = 'Crosses antimeridian';
-            } else if (count === 0) {
-                msg = 'No tiles in view \u2014 zoom out or change tiers';
-            }
-            if (msg) { noticeEl.textContent = msg; noticeEl.style.display = ''; }
-            else      { noticeEl.style.display = 'none'; }
         }
 
-        function updateDenseTierNotice() {
-            const onlyHigh = activeTiers.high && !activeTiers.mid && !activeTiers.low;
-            document.getElementById('denseTierNotice').style.display = onlyHigh ? '' : 'none';
-        }
+        // ── NDJSON streaming fetch ─────────────────────────────────────────
+        async function fetchTilesStreaming() {
+            // Cancel any in-flight stream from a previous viewport
+            if (streamAbortCtrl) streamAbortCtrl.abort();
+            streamAbortCtrl = new AbortController();
+            const signal = streamAbortCtrl.signal;
 
-        // ── Load hexagons ──────────────────────────────────────────────────
-        async function loadHexagons() {
-            updateStatsBar([], true);
-            const bounds = map.getBounds();
-            const limit  = parseInt(document.getElementById('limitSlider').value);
-            const params = new URLSearchParams({
+            const bounds   = map.getBounds();
+            const popRange = densityToPopRange(currentCellArea);
+            const params   = new URLSearchParams({
                 min_lat: bounds.getSouth(), max_lat: bounds.getNorth(),
                 min_lng: bounds.getWest(),  max_lng: bounds.getEast(),
-                min_pop: tierApiMin(),       max_pop: tierApiMax(),
-                resolution: activeResolution, limit
+                min_pop: popRange.min_pop,  max_pop: popRange.max_pop,
+                resolution: activeResolution,
             });
 
-            try {
-                const res  = await fetch(`/api/hexagons?${params}`);
-                const data = await res.json();
-                lastFeatures = data.features;
+            setStreaming(true);
 
-                currentCellArea = (data.meta && data.meta.cell_area_km2)
-                    ? data.meta.cell_area_km2
-                    : H3_CELL_AREAS[activeResolution];
-
-                if (hexLayer) map.removeLayer(hexLayer);
-
-                hexLayer = L.geoJSON(data, {
-                    filter: f => shouldShow(f.properties.population),
-                    style: f => {
-                        const c = getColor(f.properties.population);
-                        return { fillColor: c, color: c, weight: 0.5, fillOpacity: 0.72 };
-                    },
-                    onEachFeature: (feature, layer) => {
-                        // Attach tier for popup (must happen before click closure captures p)
-                        feature.properties.tier = getTierKey(feature.properties.population);
-                        const p    = feature.properties;
-                        const area = p.cell_area_km2 || currentCellArea;
-
-                        layer.bindTooltip(
-                            `<b style="font-size:14px">${p.population.toLocaleString()}</b> people<br>` +
-                            `<span style="color:#555;font-family:'Menlo','Monaco','Consolas',monospace;font-size:11px">${p.h3_index}</span><br>` +
-                            `R${activeResolution} \u00b7 Area ${area.toFixed(0)}\u202fkm\u00b2 \u00b7 ${fmtDensity(p.population / area)}/km\u00b2`,
-                            { sticky: true, className: 'hex-tip' }
-                        );
-
-                        layer.on('mouseover', function() {
-                            this.setStyle({ weight: 2, fillOpacity: 0.92 });
-                        });
-                        layer.on('mouseout', function() {
-                            const c = getColor(p.population);
-                            this.setStyle({ fillColor: c, color: c, weight: 0.5, fillOpacity: 0.72 });
-                        });
-
-                        // Per-tile click popup
-                        layer.on('click', (e) => {
-                            L.DomEvent.stopPropagation(e);
-                            L.popup()
-                                .setLatLng(e.latlng)
-                                .setContent(
-                                    `<div class="tile-popup">` +
-                                    `<div class="popup-row"><span>H3 Index</span><code>${p.h3_index}</code></div>` +
-                                    `<div class="popup-row"><span>Population</span><strong>${p.population.toLocaleString()}</strong></div>` +
-                                    `<div class="popup-row"><span>Tier</span><span class="tier-chip tier-${p.tier}">${tierLabel(p.tier)}</span></div>` +
-                                    `<div class="popup-row"><span>Resolution</span><span>R${activeResolution}</span></div>` +
-                                    `</div>`
-                                )
-                                .openOn(map);
-                        });
-                    }
-                }).addTo(map);
-
-                updateStatsBar(data.features, false);
-            } catch (err) {
-                console.error(err);
-                document.getElementById('statTiles').textContent   = '\u26a0 Error';
-                document.getElementById('statPop').textContent     = '\u2014';
-                document.getElementById('statDensity').textContent = '\u2014';
+            // Keep existing layer on pan/zoom — only init fresh layer on first load
+            if (!hexLayer) {
+                hexLayer = L.geoJSON(null, makeLayerOpts()).addTo(map);
             }
+
+            try {
+                const response = await fetch(`/api/hexagons?${params}`, { signal });
+                if (!response.ok || !response.body) {
+                    showToast('Error loading tiles \u2014 check server.');
+                    setStreaming(false);
+                    return;
+                }
+
+                const reader  = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer    = '';
+                let streamComplete = false;
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop();  // hold incomplete last line
+
+                    for (const line of lines) {
+                        if (!line.trim()) continue;
+                        try {
+                            const parsed = JSON.parse(line);
+                            if (parsed._meta) { streamComplete = true; continue; }
+                            if (cacheAdd(parsed) && shouldShow(parsed)) {
+                                hexLayer.addData(parsed);
+                            }
+                        } catch (e) { /* skip malformed line */ }
+                    }
+                }
+                // Flush remainder
+                if (buffer.trim()) {
+                    try {
+                        const parsed = JSON.parse(buffer);
+                        if (parsed._meta) { streamComplete = true; }
+                        else if (cacheAdd(parsed) && shouldShow(parsed)) {
+                            hexLayer.addData(parsed);
+                        }
+                    } catch (e) {}
+                }
+                if (!streamComplete) {
+                    showToast('Partial data \u2014 pan to reload missing tiles.');
+                }
+            } catch (err) {
+                if (err.name === 'AbortError') return;  // cancelled by newer pan — silent
+                console.error(err);
+                showToast('Partial data \u2014 pan to reload missing tiles.');
+            }
+
+            setStreaming(false);
         }
 
         function debouncedLoad() {
             clearTimeout(loadTimeout);
-            loadTimeout = setTimeout(loadHexagons, 300);
+            loadTimeout = setTimeout(fetchTilesStreaming, 300);
+        }
+
+        // Fetch ALL tiles for a bounding box (all bands) — used when saving a region.
+        // Results are merged into tileCache and returned as an array for region.tiles.
+        async function fetchRegionTiles(bounds, resolution) {
+            const params = new URLSearchParams({
+                min_lat: bounds.getSouth(), max_lat: bounds.getNorth(),
+                min_lng: bounds.getWest(),  max_lng: bounds.getEast(),
+                min_pop: 0, max_pop: 999999999,
+                resolution,
+            });
+            const response = await fetch(`/api/hexagons?${params}`);
+            if (!response.ok || !response.body) throw new Error('Server error fetching region tiles');
+
+            const reader  = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer    = '';
+            const tiles   = [];
+            let streamComplete = false;
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop();
+                for (const line of lines) {
+                    if (!line.trim()) continue;
+                    try {
+                        const parsed = JSON.parse(line);
+                        if (parsed._meta) { streamComplete = true; continue; }
+                        tiles.push(parsed);
+                        if (cacheAdd(parsed) && shouldShow(parsed) && hexLayer) {
+                            hexLayer.addData(parsed);
+                        }
+                    } catch (e) {}
+                }
+            }
+            if (buffer.trim()) {
+                try {
+                    const parsed = JSON.parse(buffer);
+                    if (parsed._meta) { streamComplete = true; }
+                    else {
+                        tiles.push(parsed);
+                        if (cacheAdd(parsed) && shouldShow(parsed) && hexLayer) {
+                            hexLayer.addData(parsed);
+                        }
+                    }
+                } catch (e) {}
+            }
+            if (!streamComplete) throw new Error('Region data stream was truncated \u2014 try again.');
+            return tiles;
         }
 
         // ── Toast ──────────────────────────────────────────────────────────
@@ -744,12 +850,12 @@
         }
 
         // ── Region drawing ─────────────────────────────────────────────────
-        // draw:drawstop fires on both Esc-cancel and completion — always resets button
         map.on('draw:drawstop', () => {
             drawHandler = null;
-            const btn = document.getElementById('addRegionBtn');
-            // Only reset label if we're not mid-save (which sets its own label)
-            if (btn.textContent !== 'Saving\u2026') {
+            map.getContainer().classList.remove('drawing-active');
+            // Don't reset button if region fetch is still in progress
+            if (!regionLoading) {
+                const btn = document.getElementById('addRegionBtn');
                 btn.textContent = '+ Add Region';
                 btn.disabled    = false;
             }
@@ -761,79 +867,58 @@
                 shapeOptions: { color: nextColor, fillOpacity: 0.12, weight: 2 }
             });
             drawHandler.enable();
+            map.getContainer().classList.add('drawing-active');
             const btn = document.getElementById('addRegionBtn');
             btn.textContent = 'Drawing\u2026 (Esc cancels)';
             btn.disabled    = true;
         });
 
         map.on(L.Draw.Event.CREATED, async (e) => {
-            const bounds = e.layer.getBounds();
+            const bounds     = e.layer.getBounds();
+            const resolution = activeResolution;
 
-            // Find tiles in bounds using centroid from feature properties
-            const tilesInBounds = lastFeatures.filter(f =>
-                bounds.contains([f.properties.lat, f.properties.lng])
-            );
-
-            if (tilesInBounds.length === 0) {
-                showToast('No tiles in selected region \u2014 try a different area.');
-                return;
-            }
-
-            // Derive auto-name from densest tile's H3 index
-            const densestTile = tilesInBounds.reduce((a, b) =>
-                a.properties.population > b.properties.population ? a : b
-            );
-            const densestH3 = densestTile.properties.h3_index;
-            const h3chars   = densestH3.slice(2, 6);
-
-            regionCounter++;
-            const id    = regionCounter;
-            const name  = '#' + h3chars + '-' + String(id).padStart(2, '0');
-            const color = REGION_COLORS[(id - 1) % REGION_COLORS.length];
-
-            // Add styled rectangle to map
-            const rect = L.rectangle(bounds, { color, fillOpacity: 0.08, weight: 1.5 });
-            drawnItems.addLayer(rect);
-
-            // Saving state (draw:drawstop already reset button; set Saving now)
+            regionLoading = true;
             const btn = document.getElementById('addRegionBtn');
-            btn.textContent = 'Saving\u2026';
+            btn.textContent = 'Loading region\u2026';
             btn.disabled    = true;
 
+            // Add rectangle to map immediately so the user sees their selection
+            regionCounter++;
+            const id    = regionCounter;
+            const color = REGION_COLORS[(id - 1) % REGION_COLORS.length];
+            const rect  = L.rectangle(bounds, { color, fillOpacity: 0.08, weight: 1.5 });
+            drawnItems.addLayer(rect);
+
             try {
-                const params = new URLSearchParams({
-                    min_lat: bounds.getSouth(), max_lat: bounds.getNorth(),
-                    min_lng: bounds.getWest(),  max_lng: bounds.getEast(),
-                    min_pop: tierApiMin(),       max_pop: tierApiMax(),
-                    resolution: activeResolution
-                });
-                const res   = await fetch(`/api/region_stats?${params}`);
-                const stats = await res.json();
+                // Fetch ALL tiles for this region (all bands) regardless of active filters
+                const tiles = await fetchRegionTiles(bounds, resolution);
 
-                const tileCount  = stats.count;
-                const totalPop   = stats.total_population;
-                const tierCounts = stats.tier_counts;
-                const tierPct    = {
-                    low:  tileCount > 0 ? Math.round(tierCounts.low  / tileCount * 100) : 0,
-                    mid:  tileCount > 0 ? Math.round(tierCounts.mid  / tileCount * 100) : 0,
-                    high: tileCount > 0 ? Math.round(tierCounts.high / tileCount * 100) : 0,
-                };
+                if (tiles.length === 0) {
+                    showToast('No tiles in selected region \u2014 try a different area.');
+                    drawnItems.removeLayer(rect);
+                    regionCounter--;
+                    return;
+                }
 
-                // Enforce 10-region limit — drop oldest
+                // Derive auto-name from densest tile
+                const densestTile = tiles.reduce((a, b) =>
+                    a.properties.population > b.properties.population ? a : b
+                );
+                const h3chars = densestTile.properties.h3_index.slice(2, 6);
+                const name    = '#' + h3chars + '-' + String(id).padStart(2, '0');
+
+                // Enforce 10-region limit
                 if (regionHistory.length >= 10) {
                     const dropped = regionHistory.shift();
                     drawnItems.removeLayer(dropped.mapLayer);
-                    if (dropped._checked) dropped._checked = false;
                     showToast(`Region ${dropped.name} removed (limit reached).`);
                 }
 
                 regionHistory.push({
-                    id, name, color, bounds, mapLayer: rect, _checked: false,
-                    stats: {
-                        tileCount, totalPop, tierCounts, tierPct, densestH3,
-                        avgDensity:   stats.avg_density,
-                        totalAreaKm2: stats.total_area_km2,
-                    }
+                    id, name, color, bounds, mapLayer: rect,
+                    _checked: false,
+                    tiles,        // all bands — used for stats/compare
+                    resolution,
                 });
 
                 renderRegionPanel();
@@ -842,12 +927,66 @@
                 console.error(err);
                 drawnItems.removeLayer(rect);
                 regionCounter--;
-                showToast('Error saving region \u2014 try again.');
+                showToast('Error loading region \u2014 try again.');
             } finally {
+                regionLoading = false;
                 btn.textContent = '+ Add Region';
                 btn.disabled    = false;
             }
         });
+
+        // ── Rename region ──────────────────────────────────────────────────
+        function startRename(region, row) {
+            const nameWrap  = row.querySelector('.region-name-wrap');
+            const oldName   = region.name;
+            let done        = false;
+
+            const input = document.createElement('input');
+            input.type      = 'text';
+            input.value     = oldName;
+            input.className = 'region-name-input';
+            nameWrap.replaceChildren(input);  // replace name + pencil btn with input
+            input.focus();
+            input.select();
+
+            function tryCommit() {
+                if (done) return;
+                const newName = input.value.trim();
+
+                if (!newName || newName === oldName) {
+                    done = true;
+                    renderRegionPanel();
+                    return;
+                }
+                if (regionHistory.some(r => r.id !== region.id && r.name === newName)) {
+                    showToast(`"${newName}" is already in use \u2014 choose a different name.`);
+                    // Remove blur listener, refocus, reattach after
+                    input.removeEventListener('blur', onBlur);
+                    setTimeout(() => {
+                        input.focus();
+                        input.select();
+                        input.addEventListener('blur', onBlur);
+                    }, 0);
+                    return;
+                }
+
+                done = true;
+                region.name = newName;
+                // Keep stats card header in sync if this region is open
+                if (highlightedId === region.id) {
+                    document.getElementById('statsCardName').textContent = newName;
+                }
+                renderRegionPanel();
+            }
+
+            function onBlur() { tryCommit(); }
+
+            input.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Enter')  { ev.preventDefault(); tryCommit(); }
+                if (ev.key === 'Escape') { done = true; renderRegionPanel(); }
+            });
+            input.addEventListener('blur', onBlur);
+        }
 
         // ── Region panel ───────────────────────────────────────────────────
         function renderRegionPanel() {
@@ -865,8 +1004,11 @@
             list.innerHTML        = '';
 
             regionHistory.forEach(region => {
+                const isHighlighted = highlightedId === region.id;
+                const miniHist      = buildMiniHistBars(region);
+
                 const row = document.createElement('div');
-                row.className  = 'region-row';
+                row.className  = 'region-row' + (isHighlighted ? ' highlighted' : '');
                 row.dataset.id = region.id;
                 row.setAttribute('role', 'listitem');
                 row.innerHTML =
@@ -876,15 +1018,14 @@
                     `</label>` +
                     `<div class="region-swatch" style="background:${region.color}"></div>` +
                     `<div class="region-row-body" data-id="${region.id}">` +
-                        `<div class="region-row-name">${region.name}</div>` +
-                        `<div class="region-row-meta">${region.stats.tileCount.toLocaleString()} tiles \u00b7 ${fmt(region.stats.totalPop)}</div>` +
-                        `<div class="tier-histogram tier-histogram--inline">` +
-                            `<div class="hist-bar low"  style="width:${region.stats.tierPct.low}%"></div>` +
-                            `<div class="hist-bar mid"  style="width:${region.stats.tierPct.mid}%"></div>` +
-                            `<div class="hist-bar high" style="width:${region.stats.tierPct.high}%"></div>` +
+                        `<div class="region-name-wrap">` +
+                            `<div class="region-row-name">${escapeHtml(region.name)}</div>` +
+                            `<button class="region-rename-btn" aria-label="Rename region" title="Rename">&#9998;</button>` +
                         `</div>` +
+                        `<div class="region-row-meta">${region.tiles.length.toLocaleString()} tiles \u00b7 R${region.resolution}</div>` +
+                        `<div class="tier-histogram tier-histogram--inline">${miniHist}</div>` +
                     `</div>` +
-                    `<button class="region-delete" aria-label="Delete region ${region.name}">\u00d7</button>`;
+                    `<button class="region-delete" aria-label="Delete region ${escapeHtml(region.name)}">\u00d7</button>`;
 
                 row.querySelector('.region-check').addEventListener('change', (ev) => {
                     region._checked = ev.target.checked;
@@ -894,14 +1035,33 @@
                     ev.stopPropagation();
                     deleteRegion(region.id);
                 });
+                row.querySelector('.region-rename-btn').addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    startRename(region, row);
+                });
                 row.querySelector('.region-row-body').addEventListener('click', () => {
-                    highlightRegion(region.id);
+                    openStatsPanel(region.id);
                 });
 
                 list.appendChild(row);
             });
 
             updateCompareButton();
+        }
+
+        function buildMiniHistBars(region) {
+            if (region.tiles.length === 0) return '';
+            const cellArea = H3_CELL_AREAS[region.resolution];
+            const counts   = Object.fromEntries(DENSITY_BANDS.map(b => [b.key, 0]));
+            for (const f of region.tiles) {
+                const d = f.properties.population / (f.properties.cell_area_km2 ?? cellArea);
+                counts[getDensityBand(d).key]++;
+            }
+            const total = region.tiles.length;
+            return DENSITY_BANDS
+                .filter(b => counts[b.key] > 0)
+                .map(b => `<div class="hist-bar ${b.key}" style="width:${(counts[b.key]/total*100).toFixed(1)}%"></div>`)
+                .join('');
         }
 
         function updateCompareButton() {
@@ -920,6 +1080,7 @@
             drawnItems.removeLayer(region.mapLayer);
             if (highlightedId === id) {
                 highlightedId = null;
+                document.getElementById('statsCard').style.display = 'none';
                 regionHistory.forEach(r => r.mapLayer.setStyle({ color: r.color, weight: 1.5 }));
             }
             regionHistory.splice(idx, 1);
@@ -928,11 +1089,7 @@
         }
 
         function highlightRegion(id) {
-            if (highlightedId === id) {
-                highlightedId = null;
-                regionHistory.forEach(r => r.mapLayer.setStyle({ color: r.color, weight: 1.5 }));
-                return;
-            }
+            if (highlightedId === id) return;  // already highlighted — openStatsPanel handles toggle
             highlightedId = id;
             regionHistory.forEach(r => {
                 r.mapLayer.setStyle(r.id === id
@@ -942,12 +1099,138 @@
             });
         }
 
-        // Map click deselects highlighted region (tile clicks stop propagation)
+        function clearHighlight() {
+            highlightedId = null;
+            regionHistory.forEach(r => r.mapLayer.setStyle({ color: r.color, weight: 1.5 }));
+        }
+
+        map.on('tooltipopen', (e) => {
+            if (drawHandler) map.closeTooltip(e.tooltip);
+        });
+
         map.on('click', () => {
             if (highlightedId !== null) {
-                highlightedId = null;
-                regionHistory.forEach(r => r.mapLayer.setStyle({ color: r.color, weight: 1.5 }));
+                clearHighlight();
+                document.getElementById('statsCard').style.display = 'none';
+                renderRegionPanel();
             }
+        });
+
+        // ── Stats computation ──────────────────────────────────────────────
+        function computeStats(tiles, cellAreaKm2) {
+            const pops = tiles.map(f => f.properties.population).sort((a, b) => a - b);
+            const dens = tiles.map(f => f.properties.population / (f.properties.cell_area_km2 ?? cellAreaKm2))
+                              .sort((a, b) => a - b);
+
+            function q(arr, p) {
+                if (arr.length < 4) return null;
+                const i  = p * (arr.length - 1);
+                const lo = Math.floor(i), hi = Math.ceil(i);
+                return arr[lo] + (arr[hi] - arr[lo]) * (i - lo);
+            }
+            function sum(arr) { return arr.reduce((a, b) => a + b, 0); }
+            function mean(arr) { return sum(arr) / arr.length; }
+
+            const bandCountMap = Object.fromEntries(DENSITY_BANDS.map(b => [b.key, 0]));
+            for (const f of tiles) {
+                const d = f.properties.population / (f.properties.cell_area_km2 ?? cellAreaKm2);
+                bandCountMap[getDensityBand(d).key]++;
+            }
+            const bandCounts = DENSITY_BANDS.map(b => ({ band: b, count: bandCountMap[b.key] }));
+
+            return {
+                count: pops.length,
+                pop: {
+                    min: pops[0], q1: q(pops, 0.25), median: q(pops, 0.5),
+                    mean: mean(pops), q3: q(pops, 0.75), max: pops[pops.length - 1],
+                    total: sum(pops),
+                },
+                dens: {
+                    min: dens[0], q1: q(dens, 0.25), median: q(dens, 0.5),
+                    mean: mean(dens), q3: q(dens, 0.75), max: dens[dens.length - 1],
+                },
+                bandCounts,
+            };
+        }
+
+        // ── Stats panel ────────────────────────────────────────────────────
+        function openStatsPanel(id) {
+            const region = regionHistory.find(r => r.id === id);
+            if (!region) return;
+
+            // Toggle: clicking the same region again closes the panel
+            if (highlightedId === id) {
+                clearHighlight();
+                document.getElementById('statsCard').style.display = 'none';
+                renderRegionPanel();
+                return;
+            }
+
+            // Mutual exclusion: hide compare card
+            document.getElementById('compareCard').style.display = 'none';
+
+            highlightRegion(id);
+            renderRegionPanel();
+
+            // Populate header
+            document.getElementById('statsCardSwatch').style.background = region.color;
+            document.getElementById('statsCardName').textContent         = region.name;
+            document.getElementById('statsCardChips').innerHTML =
+                `<span class="stats-chip">${region.tiles.length.toLocaleString()} tiles</span>` +
+                `<span class="stats-chip">R${region.resolution} resolution</span>`;
+
+            const body = document.getElementById('statsCardBody');
+
+            if (region.tiles.length === 0) {
+                body.innerHTML = `<div class="stats-empty">No tile data \u2014 pan to this region and reload.</div>`;
+                document.getElementById('statsCard').style.display = 'block';
+                return;
+            }
+
+            const cellArea = H3_CELL_AREAS[region.resolution];
+            const stats    = computeStats(region.tiles, cellArea);
+            const maxBC    = Math.max(1, ...stats.bandCounts.map(bc => bc.count));
+
+            const histRows = stats.bandCounts.map(bc => {
+                const pct = (bc.count / maxBC * 100).toFixed(1);
+                return `<div class="stats-hist-row">` +
+                    `<div class="stats-hist-label">${bc.band.label}</div>` +
+                    `<div class="stats-hist-track"><div class="stats-hist-fill" style="background:${bc.band.color};width:${pct}%"></div></div>` +
+                    `<div class="stats-hist-count">${bc.count.toLocaleString()}</div>` +
+                    `</div>`;
+            }).join('');
+
+            function srow(label, pv, dv) {
+                const pd = pv != null ? fmt(pv)         : '\u2014';
+                const dd = dv != null ? fmtDensity(dv)  : '\u2014';
+                return `<tr><td>${label}</td><td>${pd}</td><td>${dd}</td></tr>`;
+            }
+
+            body.innerHTML =
+                `<div class="stats-section-label">Density Distribution</div>` +
+                histRows +
+                `<div class="stats-section-label">Statistical Summary</div>` +
+                `<table class="stats-table">` +
+                `<thead><tr><th></th><th>Population</th><th>Density/km\u00b2</th></tr></thead>` +
+                `<tbody>` +
+                `<tr><td>Count</td><td colspan="2" style="text-align:center">${stats.count.toLocaleString()}</td></tr>` +
+                srow('Min',    stats.pop.min,    stats.dens.min) +
+                srow('Q1',     stats.pop.q1,     stats.dens.q1) +
+                srow('Median', stats.pop.median, stats.dens.median) +
+                srow('Mean',   stats.pop.mean,   stats.dens.mean) +
+                srow('Q3',     stats.pop.q3,     stats.dens.q3) +
+                srow('Max',    stats.pop.max,    stats.dens.max) +
+                `<tr class="total-row"><td>Total pop</td><td colspan="2">${fmt(stats.pop.total)}</td></tr>` +
+                `</tbody></table>` +
+                `<div class="stats-footer">Computed from cached tile data. Click a region row to update.</div>`;
+
+            document.getElementById('statsCard').style.display = 'block';
+        }
+
+        document.getElementById('statsCardClose').addEventListener('click', () => {
+            document.getElementById('statsCard').style.display = 'none';
+            clearHighlight();
+            renderRegionPanel();
         });
 
         // ── Compare card ───────────────────────────────────────────────────
@@ -964,70 +1247,103 @@
             if (checked.length !== 2) return;
             const [a, b] = checked;
 
-            renderCompareBlock('a', a);
-            renderCompareBlock('b', b);
+            // Mutual exclusion: hide stats card
+            document.getElementById('statsCard').style.display = 'none';
 
-            // Delta row
-            const popDelta  = b.stats.totalPop - a.stats.totalPop;
-            const popAbs    = Math.abs(popDelta);
-            const popPct    = a.stats.totalPop > 0
-                ? (popAbs / a.stats.totalPop * 100).toFixed(0) : '?';
-            const tileDelta = b.stats.tileCount - a.stats.tileCount;
-            const tileAbs   = Math.abs(tileDelta);
-            const tilePct   = a.stats.tileCount > 0
-                ? (tileAbs / a.stats.tileCount * 100).toFixed(0) : '?';
-            const highA     = a.stats.tierCounts.high;
-            const highB     = b.stats.tierCounts.high;
-            const highMult  = highA > 0 ? (highB / highA).toFixed(1) + '\u00d7' : '\u2014';
+            const statsA = computeStats(a.tiles, H3_CELL_AREAS[a.resolution]);
+            const statsB = computeStats(b.tiles, H3_CELL_AREAS[b.resolution]);
 
-            document.getElementById('deltaPopA').textContent    = fmt(a.stats.totalPop);
-            document.getElementById('deltaPopB').textContent    = fmt(b.stats.totalPop);
-            document.getElementById('deltaPopPct').textContent  = popDelta >= 0
-                ? `+${fmt(popAbs)} (+${popPct}%)` : `\u2212${fmt(popAbs)} (\u2212${popPct}%)`;
-            document.getElementById('deltaTileA').textContent   = a.stats.tileCount.toLocaleString();
-            document.getElementById('deltaTileB').textContent   = b.stats.tileCount.toLocaleString();
-            document.getElementById('deltaTilePct').textContent = tileDelta >= 0
-                ? `+${tileAbs.toLocaleString()} (+${tilePct}%)`
-                : `\u2212${tileAbs.toLocaleString()} (\u2212${tilePct}%)`;
-            document.getElementById('deltaHighA').textContent   = `${highA} (${a.stats.tierPct.high}%)`;
-            document.getElementById('deltaHighB').textContent   = `${highB} (${b.stats.tierPct.high}%)`;
-            document.getElementById('deltaHighMult').textContent = `(${highMult})`;
+            // Region headers
+            document.getElementById('aNameSwatch').style.background = a.color;
+            document.getElementById('aName').textContent             = a.name;
+            document.getElementById('aResChip').textContent          = 'R' + a.resolution;
+            document.getElementById('bNameSwatch').style.background  = b.color;
+            document.getElementById('bName').textContent             = b.name;
+            document.getElementById('bResChip').textContent          = 'R' + b.resolution;
+
+            document.getElementById('compareHeadA').textContent = 'A';
+            document.getElementById('compareHeadB').textContent = 'B';
+
+            // Histograms (width relative to own max band count)
+            function buildHistHtml(stats) {
+                const maxBC = Math.max(1, ...stats.bandCounts.map(bc => bc.count));
+                return stats.bandCounts.map(bc =>
+                    `<div class="hist-bar ${bc.band.key}" style="width:${(bc.count/maxBC*100).toFixed(1)}%"></div>`
+                ).join('');
+            }
+            document.getElementById('aHistogram').innerHTML = buildHistHtml(statsA);
+            document.getElementById('bHistogram').innerHTML = buildHistHtml(statsB);
+
+            // Build stats table
+            function fmtD(n, fmtFn) {
+                if (n == null) return { text: '\u2014', cls: 'ct-d' };
+                const sign = n > 0 ? '+' : n < 0 ? '\u2212' : '';
+                return { text: sign + fmtFn(Math.abs(n)), cls: n > 0 ? 'ct-pos' : n < 0 ? 'ct-neg' : 'ct-d' };
+            }
+
+            function tr(label, aVal, bVal, fmtFn, isDash) {
+                const av = aVal != null ? fmtFn(aVal) : '\u2014';
+                const bv = bVal != null ? fmtFn(bVal) : '\u2014';
+                const d  = (!isDash && aVal != null && bVal != null)
+                    ? fmtD(bVal - aVal, fmtFn) : { text: '\u2014', cls: 'ct-d' };
+                return `<tr><td class="ct-label">${label}</td><td>${av}</td><td>${bv}</td><td class="${d.cls}">${d.text}</td></tr>`;
+            }
+
+            function sectionHdr(label) {
+                return `<tr class="ct-section-hdr"><td colspan="4">${label}</td></tr>`;
+            }
+
+            function fmtCount(n) { return Math.round(n).toLocaleString(); }
+
+            // Band distribution rows
+            const bandRows = DENSITY_BANDS.map(b => {
+                const ca = statsA.bandCounts.find(bc => bc.band.key === b.key)?.count ?? 0;
+                const cb = statsB.bandCounts.find(bc => bc.band.key === b.key)?.count ?? 0;
+                const pctA = statsA.count > 0 ? (ca / statsA.count * 100).toFixed(0) + '%' : '0%';
+                const pctB = statsB.count > 0 ? (cb / statsB.count * 100).toFixed(0) + '%' : '0%';
+                const d    = fmtD(cb - ca, fmtCount);
+                return `<tr>` +
+                    `<td class="ct-label" style="padding-left:8px">${b.label}</td>` +
+                    `<td>${fmtCount(ca)} <span style="color:#9ca3af;font-size:9px">${pctA}</span></td>` +
+                    `<td>${fmtCount(cb)} <span style="color:#9ca3af;font-size:9px">${pctB}</span></td>` +
+                    `<td class="${d.cls}">${d.text}</td>` +
+                    `</tr>`;
+            }).join('');
+
+            document.getElementById('compareTableBody').innerHTML =
+                sectionHdr('Tiles') +
+                tr('Count', statsA.count, statsB.count, fmtCount) +
+
+                sectionHdr('Density bands') +
+                bandRows +
+
+                sectionHdr('Population') +
+                tr('Total',  statsA.pop.total,  statsB.pop.total,  fmt) +
+                tr('Min',    statsA.pop.min,    statsB.pop.min,    fmt) +
+                tr('Q1',     statsA.pop.q1,     statsB.pop.q1,     fmt) +
+                tr('Median', statsA.pop.median, statsB.pop.median, fmt) +
+                tr('Mean',   statsA.pop.mean,   statsB.pop.mean,   fmt) +
+                tr('Q3',     statsA.pop.q3,     statsB.pop.q3,     fmt) +
+                tr('Max',    statsA.pop.max,    statsB.pop.max,    fmt) +
+
+                sectionHdr('Density (pop / km\u00b2)') +
+                tr('Min',    statsA.dens.min,    statsB.dens.min,    fmtDensity) +
+                tr('Q1',     statsA.dens.q1,     statsB.dens.q1,     fmtDensity) +
+                tr('Median', statsA.dens.median, statsB.dens.median, fmtDensity) +
+                tr('Mean',   statsA.dens.mean,   statsB.dens.mean,   fmtDensity) +
+                tr('Q3',     statsA.dens.q3,     statsB.dens.q3,     fmtDensity) +
+                tr('Max',    statsA.dens.max,    statsB.dens.max,    fmtDensity);
 
             document.getElementById('compareCard').style.display = 'block';
         }
 
-        function renderCompareBlock(slot, region) {
-            document.getElementById(`${slot}NameSwatch`).style.background = region.color;
-            document.getElementById(`${slot}Name`).textContent             = region.name;
-            document.getElementById(`${slot}Tiles`).textContent            = region.stats.tileCount.toLocaleString();
-            document.getElementById(`${slot}Pop`).textContent              = fmt(region.stats.totalPop);
-            document.getElementById(`${slot}Density`).textContent          = fmtDensity(region.stats.avgDensity);
-
-            const share = lastViewportPop > 0
-                ? (region.stats.totalPop / lastViewportPop * 100).toFixed(1) + '%' : '\u2014';
-            document.getElementById(`${slot}Share`).textContent = share;
-
-            document.getElementById(`${slot}TierLow`).textContent  =
-                `${region.stats.tierCounts.low} (${region.stats.tierPct.low}%)`;
-            document.getElementById(`${slot}TierMid`).textContent  =
-                `${region.stats.tierCounts.mid} (${region.stats.tierPct.mid}%)`;
-            document.getElementById(`${slot}TierHigh`).textContent =
-                `${region.stats.tierCounts.high} (${region.stats.tierPct.high}%)`;
-
-            const hist = document.getElementById(`${slot}Histogram`);
-            hist.querySelector('.hist-bar.low').style.width  = region.stats.tierPct.low  + '%';
-            hist.querySelector('.hist-bar.mid').style.width  = region.stats.tierPct.mid  + '%';
-            hist.querySelector('.hist-bar.high').style.width = region.stats.tierPct.high + '%';
-        }
-
-        // ── Tier buttons ───────────────────────────────────────────────────
-        document.querySelectorAll('.tier-btn').forEach(btn => {
+        // ── Density band pills ─────────────────────────────────────────────
+        document.querySelectorAll('.density-pill').forEach(btn => {
             btn.addEventListener('click', () => {
-                const tier = btn.dataset.tier;
-                activeTiers[tier] = !activeTiers[tier];
-                btn.classList.toggle('inactive', !activeTiers[tier]);
-                updateDenseTierNotice();
-                loadHexagons();
+                const band = btn.dataset.band;
+                activeBands[band] = !activeBands[band];
+                btn.classList.toggle('inactive', !activeBands[band]);
+                rebuildLayer();
                 updateURL();
             });
         });
@@ -1041,36 +1357,30 @@
                 currentCellArea  = H3_CELL_AREAS[res];
                 document.querySelectorAll('.res-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
-                loadHexagons();
+                tileCache.clear();
+                if (hexLayer) { map.removeLayer(hexLayer); hexLayer = null; }
+                fetchTilesStreaming();
                 updateURL();
             });
         });
-
-        // ── Tile limit slider ──────────────────────────────────────────────
-        const limitSlider = document.getElementById('limitSlider');
-        limitSlider.addEventListener('input', () => {
-            document.getElementById('limitValue').textContent = limitSlider.value;
-        });
-        limitSlider.addEventListener('change', () => { loadHexagons(); updateURL(); });
 
         // ── Map events ─────────────────────────────────────────────────────
         map.on('moveend', () => { debouncedLoad(); updateURL(); });
 
         // ── CSV export ─────────────────────────────────────────────────────
         document.getElementById('exportBtn').addEventListener('click', () => {
-            if (!lastFeatures.length) { alert('No hexagons loaded.'); return; }
+            const features = [...tileCache.values()].filter(f => shouldShow(f));
+            if (!features.length) { alert('No hexagons loaded.'); return; }
             const rows = ['h3_index,resolution,population,lat,lng,area_km2,density_per_km2'];
-            lastFeatures
-                .filter(f => shouldShow(f.properties.population))
-                .forEach(f => {
-                    const p    = f.properties;
-                    const area = p.cell_area_km2 || currentCellArea;
-                    rows.push(
-                        `${p.h3_index},${activeResolution},${p.population},` +
-                        `${p.lat.toFixed(6)},${p.lng.toFixed(6)},` +
-                        `${area},${(p.population / area).toFixed(1)}`
-                    );
-                });
+            features.forEach(f => {
+                const p    = f.properties;
+                const area = p.cell_area_km2 ?? currentCellArea;
+                rows.push(
+                    `${p.h3_index},${activeResolution},${p.population},` +
+                    `${p.lat.toFixed(6)},${p.lng.toFixed(6)},` +
+                    `${area},${(p.population / area).toFixed(1)}`
+                );
+            });
             const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
             const a    = Object.assign(document.createElement('a'), {
                 href: URL.createObjectURL(blob),
@@ -1083,11 +1393,10 @@
         // ── URL state ──────────────────────────────────────────────────────
         function updateURL() {
             const c     = map.getCenter();
-            const tiers = TIER_ORDER.map(t => activeTiers[t] ? '1' : '0').join('');
+            const bands = DENSITY_BANDS.map(b => activeBands[b.key] ? '1' : '0').join('');
             const p     = new URLSearchParams({
                 lat: c.lat.toFixed(4), lng: c.lng.toFixed(4),
-                z: map.getZoom(), tiers, limit: limitSlider.value,
-                res: activeResolution
+                z: map.getZoom(), bands, res: activeResolution,
             });
             history.replaceState(null, '', `${location.pathname}?${p}`);
         }
@@ -1100,20 +1409,14 @@
                 const z   = parseInt(p.get('z'));
                 if (!isNaN(lat) && !isNaN(lng) && !isNaN(z)) map.setView([lat, lng], z);
             }
-            if (p.has('tiers')) {
-                const t = p.get('tiers');
-                TIER_ORDER.forEach((tier, i) => {
-                    activeTiers[tier] = t[i] !== '0';
-                    document.querySelector(`.tier-btn[data-tier="${tier}"]`)
-                        .classList.toggle('inactive', !activeTiers[tier]);
-                });
-                updateDenseTierNotice();
-            }
-            if (p.has('limit')) {
-                const lim = parseInt(p.get('limit'));
-                if (!isNaN(lim)) {
-                    limitSlider.value = lim;
-                    document.getElementById('limitValue').textContent = lim;
+            if (p.has('bands')) {
+                const b = p.get('bands');
+                if (b.length === 7) {
+                    DENSITY_BANDS.forEach((band, i) => {
+                        activeBands[band.key] = b[i] !== '0';
+                        const pill = document.querySelector(`.density-pill[data-band="${band.key}"]`);
+                        if (pill) pill.classList.toggle('inactive', !activeBands[band.key]);
+                    });
                 }
             }
             if (p.has('res')) {
@@ -1126,6 +1429,7 @@
                     });
                 }
             }
+            // Old ?tiers= format silently ignored — falls back to all-active default
         }
 
         document.getElementById('shareBtn').addEventListener('click', function() {
@@ -1148,7 +1452,7 @@
 
         // ── Init ───────────────────────────────────────────────────────────
         loadFromURL();
-        loadHexagons();
+        fetchTilesStreaming();
     </script>
 </body>
 </html>

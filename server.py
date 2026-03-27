@@ -3,9 +3,10 @@ Flask API server for H3 hexagon population data
 Serves tiles based on viewport bounds with filtering
 """
 
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory, Response, stream_with_context
 from flask_cors import CORS
 import sqlite3
+import json
 import h3
 import os
 
@@ -169,23 +170,21 @@ def get_region_stats():
 @app.route('/api/hexagons')
 def get_hexagons():
     """
-    Get hexagons within bounding box with filters
+    Stream hexagons within bounding box as NDJSON (one GeoJSON feature per line).
 
     Query params:
     - min_lat, max_lat, min_lng, max_lng: bounding box
     - min_pop: minimum population filter (default 0)
     - max_pop: maximum population filter (default unlimited)
-    - limit: max number of hexagons to return (default 5000)
     - resolution: H3 resolution to query (default 4)
     """
     try:
-        min_lat = float(request.args.get('min_lat', -90))
-        max_lat = float(request.args.get('max_lat', 90))
-        min_lng = float(request.args.get('min_lng', -180))
-        max_lng = float(request.args.get('max_lng', 180))
-        min_pop = int(request.args.get('min_pop', 0))
-        max_pop = int(request.args.get('max_pop', 999999999))
-        limit = int(request.args.get('limit', 5000))
+        min_lat    = float(request.args.get('min_lat', -90))
+        max_lat    = float(request.args.get('max_lat', 90))
+        min_lng    = float(request.args.get('min_lng', -180))
+        max_lng    = float(request.args.get('max_lng', 180))
+        min_pop    = int(request.args.get('min_pop', 0))
+        max_pop    = int(request.args.get('max_pop', 999999999))
         resolution = int(request.args.get('resolution', 4))
     except (ValueError, TypeError):
         return jsonify({'error': 'Invalid parameter value'}), 400
@@ -193,79 +192,57 @@ def get_hexagons():
     if resolution not in H3_CELL_AREA_KM2:
         return jsonify({'error': f'Unsupported resolution: {resolution}'}), 400
 
-    limit = min(limit, 5000)  # Cap at 5000
-    cell_area = H3_CELL_AREA_KM2[resolution]
-
-    conn = get_db()
-    c = conn.cursor()
-
-    # Check if query crosses antimeridian
+    cell_area            = H3_CELL_AREA_KM2[resolution]
     crosses_antimeridian = min_lng > max_lng
 
     if crosses_antimeridian:
-        query = """
+        query  = """
             SELECT h3_index, population, lat, lng
             FROM hexagons
             WHERE resolution = ?
               AND max_lat >= ? AND min_lat <= ?
               AND ((lng >= ? AND lng <= 180) OR (lng >= -180 AND lng <= ?))
-              AND population >= ?
-              AND population <= ?
-            ORDER BY population DESC
-            LIMIT ?
+              AND population >= ? AND population <= ?
         """
-        c.execute(query, (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop, limit))
+        params = (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop)
     else:
-        query = """
+        query  = """
             SELECT h3_index, population, lat, lng
             FROM hexagons
             WHERE resolution = ?
               AND max_lat >= ? AND min_lat <= ?
               AND max_lng >= ? AND min_lng <= ?
-              AND population >= ?
-              AND population <= ?
-            ORDER BY population DESC
-            LIMIT ?
+              AND population >= ? AND population <= ?
         """
-        c.execute(query, (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop, limit))
+        params = (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop)
 
-    rows = c.fetchall()
+    def generate():
+        conn = get_db()
+        try:
+            c = conn.cursor()
+            c.execute(query, params)
+            count = 0
+            for row in c:
+                coords  = h3_to_geojson(row['h3_index'])
+                feature = {
+                    'type': 'Feature',
+                    'geometry': {'type': 'Polygon', 'coordinates': [coords]},
+                    'properties': {
+                        'h3_index':     row['h3_index'],
+                        'population':   row['population'],
+                        'lat':          row['lat'],
+                        'lng':          row['lng'],
+                        'cell_area_km2': cell_area,
+                    }
+                }
+                yield json.dumps(feature, separators=(',', ':')) + '\n'
+                count += 1
+            # Terminal sentinel — client uses this to detect truncated streams
+            yield json.dumps({'_meta': {'total': count}}) + '\n'
+        finally:
+            conn.close()
 
-    # Build GeoJSON features
-    features = []
-    for row in rows:
-        coords = h3_to_geojson(row['h3_index'])
-        features.append({
-            'type': 'Feature',
-            'geometry': {
-                'type': 'Polygon',
-                'coordinates': [coords]
-            },
-            'properties': {
-                'h3_index': row['h3_index'],
-                'population': row['population'],
-                'lat': row['lat'],
-                'lng': row['lng'],
-                'cell_area_km2': cell_area,
-            }
-        })
-
-    conn.close()
-
-    return jsonify({
-        'type': 'FeatureCollection',
-        'features': features,
-        'meta': {
-            'count': len(features),
-            'limit': limit,
-            'resolution': resolution,
-            'cell_area_km2': cell_area,
-            'filters': {
-                'min_pop': min_pop,
-                'max_pop': max_pop
-            }
-        }
-    })
+    return Response(stream_with_context(generate()), content_type='application/x-ndjson')
 
 
 if __name__ == '__main__':

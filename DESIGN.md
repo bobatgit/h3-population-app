@@ -42,11 +42,22 @@
 - **Primary dim (light bg):** `#ccfbf1` — used for active states, pill backgrounds
 - **Primary border:** `#5eead4`
 
-### Tier Heat Scale (keep exactly as-is — do not modify)
-- **Low** (1–99,999 pop/tile): `#f0c080` — warm amber. For text on light bg: `#c48000`
-- **Mid** (100,000–999,999 pop/tile): `#d06020` — burnt orange
-- **High** (1,000,000+ pop/tile): `#8b1a1a` — dark crimson
-- **Rationale:** The heat progression from amber → orange → crimson encodes intensity intuitively. This is the best-designed element in the current system.
+### Density Heat Scale — 7 bands (supersedes 3-tier scale as of 2026-03-27)
+
+Colors are keyed to **density (pop / km²)**, not raw tile population. This makes the map zoom-invariant: the same geography shows the same color at R4 and R6.
+
+| Band | Range (pop/km²) | Color | Notes |
+|------|-----------------|-------|-------|
+| d1 | < 9 | `#c8b890` | Very sparse — agriculture, tundra |
+| d2 | 10 – 99 | `#f0c080` | Sparse — former "low" anchor |
+| d3 | 100 – 499 | `#e09840` | Low-moderate |
+| d4 | 500 – 999 | `#d06020` | Moderate — former "mid" anchor |
+| d5 | 1,000 – 4,999 | `#b84010` | Dense suburban |
+| d6 | 5,000 – 10,000 | `#982010` | Urban |
+| d7 | > 10,000 | `#8b1a1a` | Urban core — former "high" anchor |
+
+- **CSS classes:** `.hist-bar.d1` through `.hist-bar.d7`, `.tier-dot.d1` through `.tier-dot.d7`
+- **Rationale:** The amber → crimson progression is preserved and extended. Former tier anchors (low/mid/high) are embedded at d2/d4/d7.
 
 ### Region Color Palette (assign in order, cycling)
 ```js
@@ -142,17 +153,17 @@ const REGION_COLORS = [
 
 ## Component Patterns
 
-### Tier pills
-Pill shape (`border-radius: 20px`), own tier color as background when active, `opacity: 0.28` when inactive. Font: UI sans, 12px 700.
+### Density pills
+Compact vertical stack (`border-radius: 10px`, `padding: 2px 7px`, `font-size: 10px`). Each pill uses its band color as background (always visible); `opacity: 0.28` when inactive. Font: UI sans, 10px 700.
 
 ### Region rows
 Three-zone layout: [checkbox 44×44px touch target] [color swatch 10×10px] [name + meta + histogram]. Name in monospace. Delete `×` on hover with `aria-label`.
 
-### Tier histogram
-Three `<div class="hist-bar low/mid/high">` children with percentage widths. Shared class `tier-histogram`, modifier `tier-histogram--inline` for 7–8px height (panel rows) vs 10–12px (compare card). Same markup for both.
+### Density histogram
+Seven `<div class="hist-bar d1">` through `<div class="hist-bar d7">` children with percentage widths. Shared class `tier-histogram`, modifier `tier-histogram--inline` for 7px height (region rows) vs 10px (compare card). Bar widths in the stats panel histogram are relative to the max band count; in mini histograms they are relative to total tile count.
 
 ### Tile popup
-White background, system monospace for H3 index and population value, tier-chip with colored left-border (not filled background — avoids contrast issues on white). Min-width: 180px.
+White background, system monospace for H3 index and population value. Density shown as a filled `.density-chip` (colored background, white text). Min-width: 180px.
 
 ### Toast
 Dark background (`#1f2937`), white text, bottom-center, `bottom: 80px`, `z-index: 2000`. Max 1 visible at a time. 150ms fade-in → 2500ms → 150ms fade-out.

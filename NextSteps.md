@@ -1,0 +1,7 @@
+Time to update the master design document. I have user feedback that I want to include. Few things to change:
+
+1. The heatmap colours need to be linked to density not tile population. This is needed so that colours remain the same/consistent across zoom levels (R4 and R6).
+2. I need 7 levels of density. The units are population per km2. The levels are: <9; 10-99; 100-499; 500-999; 1,000-4,999; 5,000-10,000. >10,000. These should all be toggleable with the pill buttons. There is then no need to show the population tier label. It's implied with the density level toggles.
+3. I need a separate panel where I can see the statistics of each region I have selected. Eg. What tiles are selected (R4 or R6). How many tiles? I need a histogram of the population for the tiles selected. I need to see statistical details of what is inside my region selection such as ncount, min, max, average, median, and quartiles for both Population and Density. 
+4. The statiscics panel at the bottom of the screen which summarizes the current tiles in view is not relevant any more. Let's remove it.
+- I need to start caching the data locally on the client's front end. It can get erased each session refresh. There is no point to limit to 5000 tiles any more. Let the user see as much data as needed for their local session, both R4 and R6 levels. Maybe a streaming API can be used with sensible some defaults? Let's also remove the user selector for number of tiles.
