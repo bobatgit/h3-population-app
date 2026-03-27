@@ -747,7 +747,7 @@
                         if (!line.trim()) continue;
                         try {
                             const parsed = JSON.parse(line);
-                            if (parsed._meta) { streamComplete = true; continue; }
+                            if (parsed._meta) { streamComplete = true; if (parsed._meta.truncated) showToast('Tile cap reached \u2014 zoom in for full detail.'); continue; }
                             if (cacheAdd(parsed) && shouldShow(parsed)) {
                                 hexLayer.addData(parsed);
                             }
@@ -758,7 +758,7 @@
                 if (buffer.trim()) {
                     try {
                         const parsed = JSON.parse(buffer);
-                        if (parsed._meta) { streamComplete = true; }
+                        if (parsed._meta) { streamComplete = true; if (parsed._meta.truncated) showToast('Tile cap reached \u2014 zoom in for full detail.'); }
                         else if (cacheAdd(parsed) && shouldShow(parsed)) {
                             hexLayer.addData(parsed);
                         }
@@ -768,7 +768,7 @@
                     showToast('Partial data \u2014 pan to reload missing tiles.');
                 }
             } catch (err) {
-                if (err.name === 'AbortError') return;  // cancelled by newer pan — silent
+                if (err.name === 'AbortError') { setStreaming(false); return; }  // cancelled by newer pan — silent
                 console.error(err);
                 showToast('Partial data \u2014 pan to reload missing tiles.');
             }

@@ -24,6 +24,10 @@ H3_CELL_AREA_KM2 = {
     6: 36.13,
 }
 
+# Hard cap on streaming response — prevents OOM on Cloud Run (512 MB limit).
+# R6 global coverage is ~1.3 GB; cap at 200K rows (~150 MB) and return a truncation sentinel.
+TILE_STREAM_LIMIT = 200_000
+
 
 def get_db():
     """Get database connection"""
@@ -61,27 +65,28 @@ def index():
 def get_stats():
     """Get database statistics"""
     conn = get_db()
-    c = conn.cursor()
+    try:
+        c = conn.cursor()
 
-    c.execute("SELECT COUNT(*) FROM hexagons")
-    total = c.fetchone()[0]
+        c.execute("SELECT COUNT(*) FROM hexagons")
+        total = c.fetchone()[0]
 
-    c.execute("SELECT COUNT(*) FROM hexagons WHERE population > 0")
-    populated = c.fetchone()[0]
+        c.execute("SELECT COUNT(*) FROM hexagons WHERE population > 0")
+        populated = c.fetchone()[0]
 
-    c.execute("SELECT MAX(population) FROM hexagons")
-    max_pop = c.fetchone()[0]
+        c.execute("SELECT MAX(population) FROM hexagons")
+        max_pop = c.fetchone()[0]
 
-    c.execute("SELECT MIN(population) FROM hexagons WHERE population > 0")
-    min_pop = c.fetchone()[0] or 0
+        c.execute("SELECT MIN(population) FROM hexagons WHERE population > 0")
+        min_pop = c.fetchone()[0] or 0
 
-    c.execute("SELECT SUM(population) FROM hexagons")
-    total_pop = c.fetchone()[0]
+        c.execute("SELECT SUM(population) FROM hexagons")
+        total_pop = c.fetchone()[0]
 
-    c.execute("SELECT resolution, COUNT(*) FROM hexagons GROUP BY resolution ORDER BY resolution")
-    by_resolution = {row[0]: row[1] for row in c.fetchall()}
-
-    conn.close()
+        c.execute("SELECT resolution, COUNT(*) FROM hexagons GROUP BY resolution ORDER BY resolution")
+        by_resolution = {row[0]: row[1] for row in c.fetchall()}
+    finally:
+        conn.close()
 
     return jsonify({
         'total_hexagons': total,
@@ -108,13 +113,14 @@ def get_region_stats():
     except (ValueError, TypeError):
         return jsonify({'error': 'Invalid parameter value'}), 400
 
+    if not (-90 <= min_lat <= 90 and -90 <= max_lat <= 90):
+        return jsonify({'error': 'lat out of range [-90, 90]'}), 400
+    if not (-180 <= min_lng <= 180 and -180 <= max_lng <= 180):
+        return jsonify({'error': 'lng out of range [-180, 180]'}), 400
     if resolution not in H3_CELL_AREA_KM2:
         return jsonify({'error': f'Unsupported resolution: {resolution}'}), 400
 
     cell_area = H3_CELL_AREA_KM2[resolution]
-
-    conn = get_db()
-    c = conn.cursor()
 
     crosses_antimeridian = min_lng > max_lng
 
@@ -126,29 +132,32 @@ def get_region_stats():
         "COUNT(CASE WHEN population >= 1000000 THEN 1 END) AS high_count"
     )
 
-    if crosses_antimeridian:
-        query = f"""
-            SELECT COUNT(*) AS count, COALESCE(SUM(population), 0) AS total_pop, {tier_sql}
-            FROM hexagons
-            WHERE resolution = ?
-              AND max_lat >= ? AND min_lat <= ?
-              AND ((lng >= ? AND lng <= 180) OR (lng >= -180 AND lng <= ?))
-              AND population >= ? AND population <= ?
-        """
-        c.execute(query, (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop))
-    else:
-        query = f"""
-            SELECT COUNT(*) AS count, COALESCE(SUM(population), 0) AS total_pop, {tier_sql}
-            FROM hexagons
-            WHERE resolution = ?
-              AND max_lat >= ? AND min_lat <= ?
-              AND max_lng >= ? AND min_lng <= ?
-              AND population >= ? AND population <= ?
-        """
-        c.execute(query, (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop))
-
-    row = c.fetchone()
-    conn.close()
+    conn = get_db()
+    try:
+        c = conn.cursor()
+        if crosses_antimeridian:
+            query = f"""
+                SELECT COUNT(*) AS count, COALESCE(SUM(population), 0) AS total_pop, {tier_sql}
+                FROM hexagons
+                WHERE resolution = ?
+                  AND max_lat >= ? AND min_lat <= ?
+                  AND ((lng >= ? AND lng <= 180) OR (lng >= -180 AND lng <= ?))
+                  AND population >= ? AND population <= ?
+            """
+            c.execute(query, (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop))
+        else:
+            query = f"""
+                SELECT COUNT(*) AS count, COALESCE(SUM(population), 0) AS total_pop, {tier_sql}
+                FROM hexagons
+                WHERE resolution = ?
+                  AND max_lat >= ? AND min_lat <= ?
+                  AND max_lng >= ? AND min_lng <= ?
+                  AND population >= ? AND population <= ?
+            """
+            c.execute(query, (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop))
+        row = c.fetchone()
+    finally:
+        conn.close()
 
     count      = row['count']      or 0
     total_pop  = row['total_pop']  or 0
@@ -189,6 +198,10 @@ def get_hexagons():
     except (ValueError, TypeError):
         return jsonify({'error': 'Invalid parameter value'}), 400
 
+    if not (-90 <= min_lat <= 90 and -90 <= max_lat <= 90):
+        return jsonify({'error': 'lat out of range [-90, 90]'}), 400
+    if not (-180 <= min_lng <= 180 and -180 <= max_lng <= 180):
+        return jsonify({'error': 'lng out of range [-180, 180]'}), 400
     if resolution not in H3_CELL_AREA_KM2:
         return jsonify({'error': f'Unsupported resolution: {resolution}'}), 400
 
@@ -203,8 +216,9 @@ def get_hexagons():
               AND max_lat >= ? AND min_lat <= ?
               AND ((lng >= ? AND lng <= 180) OR (lng >= -180 AND lng <= ?))
               AND population >= ? AND population <= ?
+            LIMIT ?
         """
-        params = (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop)
+        params = (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop, TILE_STREAM_LIMIT + 1)
     else:
         query  = """
             SELECT h3_index, population, lat, lng
@@ -213,8 +227,9 @@ def get_hexagons():
               AND max_lat >= ? AND min_lat <= ?
               AND max_lng >= ? AND min_lng <= ?
               AND population >= ? AND population <= ?
+            LIMIT ?
         """
-        params = (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop)
+        params = (resolution, min_lat, max_lat, min_lng, max_lng, min_pop, max_pop, TILE_STREAM_LIMIT + 1)
 
     def generate():
         conn = get_db()
@@ -222,7 +237,11 @@ def get_hexagons():
             c = conn.cursor()
             c.execute(query, params)
             count = 0
+            truncated = False
             for row in c:
+                if count >= TILE_STREAM_LIMIT:
+                    truncated = True
+                    break
                 coords  = h3_to_geojson(row['h3_index'])
                 feature = {
                     'type': 'Feature',
@@ -237,8 +256,8 @@ def get_hexagons():
                 }
                 yield json.dumps(feature, separators=(',', ':')) + '\n'
                 count += 1
-            # Terminal sentinel — client uses this to detect truncated streams
-            yield json.dumps({'_meta': {'total': count}}) + '\n'
+            # Terminal sentinel — client uses _meta.truncated to detect the cap
+            yield json.dumps({'_meta': {'total': count, 'truncated': truncated}}) + '\n'
         finally:
             conn.close()
 
