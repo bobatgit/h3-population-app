@@ -702,6 +702,29 @@
             }
         }
 
+        // ── Bounds normalization ───────────────────────────────────────────
+        // Leaflet returns lng values outside [-180,180] when the map is panned past
+        // the antimeridian or zoomed out to show multiple world copies. Normalize
+        // before sending to the API, which validates the [-180,180] range.
+        function normalizeBounds(bounds) {
+            const rawWest = bounds.getWest();
+            const rawEast = bounds.getEast();
+            let minLng, maxLng;
+            if (rawEast - rawWest >= 360) {
+                // Viewport spans entire globe or more — request everything
+                minLng = -180; maxLng = 180;
+            } else {
+                // Wrap west into [-180, 180], preserve the east offset
+                minLng = ((rawWest % 360) + 540) % 360 - 180;
+                maxLng = minLng + (rawEast - rawWest);
+                if (maxLng > 180) maxLng -= 360;  // antimeridian crossing
+            }
+            return {
+                minLat: bounds.getSouth(), maxLat: bounds.getNorth(),
+                minLng, maxLng,
+            };
+        }
+
         // ── NDJSON streaming fetch ─────────────────────────────────────────
         async function fetchTilesStreaming() {
             // Cancel any in-flight stream from a previous viewport
@@ -709,11 +732,11 @@
             streamAbortCtrl = new AbortController();
             const signal = streamAbortCtrl.signal;
 
-            const bounds   = map.getBounds();
+            const { minLat, maxLat, minLng, maxLng } = normalizeBounds(map.getBounds());
             const popRange = densityToPopRange(currentCellArea);
             const params   = new URLSearchParams({
-                min_lat: bounds.getSouth(), max_lat: bounds.getNorth(),
-                min_lng: bounds.getWest(),  max_lng: bounds.getEast(),
+                min_lat: minLat, max_lat: maxLat,
+                min_lng: minLng, max_lng: maxLng,
                 min_pop: popRange.min_pop,  max_pop: popRange.max_pop,
                 resolution: activeResolution,
             });
@@ -786,9 +809,10 @@
         // Fetch ALL tiles for a bounding box (all bands) — used when saving a region.
         // Results are merged into tileCache and returned as an array for region.tiles.
         async function fetchRegionTiles(bounds, resolution) {
+            const { minLat, maxLat, minLng, maxLng } = normalizeBounds(bounds);
             const params = new URLSearchParams({
-                min_lat: bounds.getSouth(), max_lat: bounds.getNorth(),
-                min_lng: bounds.getWest(),  max_lng: bounds.getEast(),
+                min_lat: minLat, max_lat: maxLat,
+                min_lng: minLng, max_lng: maxLng,
                 min_pop: 0, max_pop: 999999999,
                 resolution,
             });
