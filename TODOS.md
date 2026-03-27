@@ -19,3 +19,4 @@
 - **Create DESIGN.md** — completed 2026-03-25 via `/design-consultation`. DESIGN.md written to repo root.
 - All QA issues (ISSUE-001 through ISSUE-009) resolved as of 2026-03-24 on branch `gstack-rewrite`. Zero open bugs.
 - **ISSUE-001: activeBands d1/d2/d3 false by default** — Fixed by /qa on master, 2026-03-27. Commit c5da1c7. All 7 density bands now active on fresh load.
+- **Adversarial review fixes (ship 2026-03-27)** — Fixed: TILE_STREAM_LIMIT cap (200K, OOM prevention), lat/lng input validation, get_stats/get_region_stats try/finally, AbortError spinner hang, truncated-stream toast. Commit 48e291c.
