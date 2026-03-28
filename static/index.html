@@ -221,7 +221,7 @@
         .stats-chips { display: flex; gap: 5px; margin-bottom: 10px; flex-wrap: wrap; }
         .stats-chip {
             padding: 2px 8px; border-radius: 10px;
-            background: #f0fdf8; color: #0d9488;
+            background: #ccfbf1; color: #0d9488;
             font-size: 10px; font-weight: 700; border: 1px solid #5eead4;
         }
         .stats-section-label {
@@ -254,7 +254,7 @@
             font-size: 11px; color: #111827;
         }
         .stats-table td:first-child {
-            font-family: -apple-system, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             font-size: 10px; color: #6b7280; text-align: left;
         }
         .stats-table tr.total-row td { color: #0d9488; font-weight: 700; }
@@ -295,7 +295,7 @@
         }
         .compare-res-chip {
             font-size: 9px; color: #0d9488; font-weight: 700;
-            background: #f0fdf8; border: 1px solid #5eead4;
+            background: #ccfbf1; border: 1px solid #5eead4;
             border-radius: 6px; padding: 1px 5px; margin-left: auto; flex-shrink: 0;
         }
 
@@ -319,13 +319,13 @@
             padding: 4px 6px; text-align: right;
             border-bottom: 2px solid #e5e7eb; vertical-align: bottom;
             font-size: 9px; color: #9ca3af; font-weight: 400;
-            font-family: 'Menlo','Monaco','Consolas',monospace;
+            font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px;
         }
         .compare-table thead th.ct-label { text-align: left; width: 54px; color: transparent; }
         .compare-table thead th.ct-d {
             font-size: 10px; font-weight: 700; color: #6b7280;
-            font-family: -apple-system, sans-serif; letter-spacing: 0.2px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; letter-spacing: 0.2px;
         }
         .compare-table td {
             padding: 2px 6px; text-align: right;
@@ -334,7 +334,7 @@
         }
         .compare-table tbody tr:nth-child(even) td { background: #f9fafb; }
         .compare-table td.ct-label {
-            font-family: -apple-system, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             font-size: 10px; color: #6b7280; text-align: left;
         }
         .compare-table td.ct-d { color: #6b7280; font-size: 10px; }
@@ -342,7 +342,7 @@
         .compare-table td.ct-neg { color: #dc2626; }
         .compare-table tr.ct-section-hdr td {
             background: #0d9488; color: white;
-            font-family: -apple-system, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             font-size: 9px; font-weight: 700;
             text-transform: uppercase; letter-spacing: 0.8px;
             padding: 4px 6px; text-align: left;
@@ -664,7 +664,7 @@
 
                     layer.bindTooltip(
                         `<b style="font-size:14px">${p.population.toLocaleString()}</b> people<br>` +
-                        `<span style="color:#555;font-family:'Menlo','Monaco','Consolas',monospace;font-size:11px">${p.h3_index}</span><br>` +
+                        `<span style="color:#6b7280;font-family:'Menlo','Monaco','Cascadia Code','Consolas',monospace;font-size:11px">${p.h3_index}</span><br>` +
                         `R${activeResolution} \u00b7 ${area.toFixed(0)}\u202fkm\u00b2 \u00b7 ${fmtDensity(dens)}/km\u00b2`,
                         { sticky: true, className: 'hex-tip' }
                     );
