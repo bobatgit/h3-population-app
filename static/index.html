@@ -910,13 +910,15 @@
             if (!pi) return;
             pi.style.transition = 'opacity 0.3s ease-out';
             pi.style.opacity    = '0';
+            // Capture activeResolution now — it may change during the 300ms fade
+            const capturedRes = activeResolution;
             setTimeout(() => {
                 pi.style.display  = 'none';
                 pi.style.opacity  = '';
                 pi.style.transition = '';
                 pi.innerHTML      = '';
                 // Restore stream-indicator (or keep hidden if fully loaded)
-                const fullyLoaded = activeResolution === 4 ? r4FullyLoaded : r6FullyLoaded;
+                const fullyLoaded = capturedRes === 4 ? r4FullyLoaded : r6FullyLoaded;
                 if (ind) ind.style.display = fullyLoaded ? 'none' : '';
             }, 300);
         }
@@ -935,10 +937,19 @@
                     hidePreloadBar(resolution);
                     return;
                 }
+                // Guard: if Cloud Run returns an HTML error page as 200, reject early
+                const ct = response.headers.get('content-type') || '';
+                if (!ct.includes('ndjson') && !ct.includes('json')) {
+                    console.error(`R${resolution} preload: unexpected content-type "${ct}" — falling back to API`);
+                    hidePreloadBar(resolution);
+                    return;
+                }
 
+                let streamComplete = false;
                 await readNDJSONStream(
                     response,
                     (meta) => {
+                        if (meta._done) { streamComplete = true; return; }
                         total = meta.total ?? null;
                         setPreloadProgress(resolution, received, total);
                     },
@@ -952,9 +963,16 @@
                     }
                 );
 
-                // Mark fully loaded
-                if (resolution === 4) r4FullyLoaded = true;
-                else                  r6FullyLoaded = true;
+                // Only mark fully loaded if the server confirmed stream completion.
+                // A mid-stream TCP drop sets done:true on the reader without sending _done.
+                if (streamComplete) {
+                    if (resolution === 4) r4FullyLoaded = true;
+                    else                  r6FullyLoaded = true;
+                } else {
+                    console.warn(`R${resolution} preload stream ended without completion sentinel — ${received} tiles cached, falling back to API`);
+                    hidePreloadBar(resolution);
+                    return;
+                }
 
                 setPreloadProgress(resolution, received, total); // final update at 100%
                 setTimeout(() => hidePreloadBar(resolution), 200);
@@ -1622,8 +1640,10 @@
                 tileCache.clear();
                 if (hexLayer) { map.removeLayer(hexLayer); hexLayer = null; }
 
-                // Track that user has used R6 this session (for auto-restore on zoom-in)
+                // Track R6 usage for auto-restore on zoom-in.
+                // Clear on explicit R4 click so the user's deliberate choice isn't overridden.
                 if (res === 6) r6UsedInSession = true;
+                if (res === 4) r6UsedInSession = false;
 
                 // First R6 selection: start background preload
                 if (res === 6 && !r6PreloadStarted) {
@@ -1678,10 +1698,13 @@
             const rows        = ['h3_index,resolution,population,lat,lng,area_km2,density_per_km2'];
 
             if (fullyLoaded) {
-                // Export from full local cache (all tiles for active resolution)
+                // Export from full local cache (all tiles for active resolution).
+                // Build a minimal pseudo-feature for shouldShow() to avoid triggering
+                // boundary computation (cacheEntryToFeature) on 2M R6 tiles — CSV only
+                // needs population and density, not geometry.
                 for (const [h3Index, entry] of cache.entries()) {
-                    const feature = cacheEntryToFeature(h3Index, entry, activeResolution);
-                    if (!shouldShow(feature)) continue;
+                    const pseudoFeature = { properties: { population: entry.pop, cell_area_km2: cellArea } };
+                    if (!shouldShow(pseudoFeature)) continue;
                     const [lat, lng] = h3.cellToLatLng(h3Index);
                     rows.push(
                         `${h3Index},${activeResolution},${entry.pop},` +

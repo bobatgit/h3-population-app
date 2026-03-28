@@ -9,6 +9,7 @@ import sqlite3
 import json
 import h3
 import os
+import threading
 
 # Auto-detect paths relative to this script's location
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -27,6 +28,10 @@ H3_CELL_AREA_KM2 = {
 # Hard cap on streaming response — prevents OOM on Cloud Run (512 MB limit).
 # R6 global coverage is ~1.3 GB; cap at 200K rows (~150 MB) and return a truncation sentinel.
 TILE_STREAM_LIMIT = 200_000
+
+# Limit concurrent full-dataset streams to prevent OOM on Cloud Run (512 MB limit).
+# R6 at ~30 MB/stream × 2 concurrent = 60 MB; safe headroom below the 512 MB cap.
+_full_dataset_semaphore = threading.Semaphore(2)
 
 
 def get_db():
@@ -283,10 +288,14 @@ def get_full_dataset():
     if resolution not in H3_CELL_AREA_KM2:
         return jsonify({'error': f'Unsupported resolution: {resolution}'}), 400
 
+    if not _full_dataset_semaphore.acquire(blocking=False):
+        return jsonify({'error': 'Too many concurrent dataset streams — try again shortly'}), 429
+
     def generate():
         conn = get_db()
         try:
             c = conn.cursor()
+            c.execute('BEGIN DEFERRED')
             c.execute(
                 'SELECT COUNT(*) FROM hexagons WHERE resolution = ?',
                 (resolution,)
@@ -305,8 +314,10 @@ def get_full_dataset():
                 count += 1
                 if count % 1000 == 0:
                     pass  # Flask + gthread flushes per yield naturally
+            yield json.dumps({'_done': True}) + '\n'
         finally:
             conn.close()
+            _full_dataset_semaphore.release()
 
     return Response(stream_with_context(generate()), content_type='application/x-ndjson')
 
