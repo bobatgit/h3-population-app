@@ -851,10 +851,14 @@
                 return;
             }
 
-            // Guard: global zoom would produce too many cells — fall back to API
+            // Guard: too many cells for Leaflet SVG.
+            // When not yet fully loaded → fall back to API (bounded by TILE_STREAM_LIMIT).
+            // When fully loaded → proceed; shouldShow() filter bounds actual rendered count.
+            // At extreme global zoom (>40K cells) skip render even when loaded — SVG overload risk.
             if (viewportCells.length > 10000) {
-                fetchTilesStreamingAPI();
-                return;
+                const resFullyLoaded = activeResolution === 4 ? r4FullyLoaded : r6FullyLoaded;
+                if (!resFullyLoaded) { fetchTilesStreamingAPI(); return; }
+                if (viewportCells.length > 40000) return;
             }
 
             if (hexLayer) map.removeLayer(hexLayer);
