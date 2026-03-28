@@ -1,18 +1,9 @@
 # Next Iteration — Feature Requests & Feedback
 
-## Pickup — Next Session (2026-03-29)
+## Shipped (2026-03-28)
 
-Design and engineering review complete. Ready to implement. Steps in order:
-
-1. **`/plan-design-review`** — verify the "Loading dataset..." progress bar fits DESIGN.md before writing any code (colors, typography, placement, mobile layout)
-2. **Implement** using the approved design doc at `~/.gstack/projects/bobatgit-h3-population-app/bob-master-design-20260328-010858.md` with these corrections from the eng review:
-   - Use `h3.polygonToCells()` for viewport rendering (not iterate-all — the H3-native approach)
-   - Extract `readNDJSONStream()` shared helper (3 consumers: fetchTilesStreaming, fetchRegionTiles, full-dataset stream)
-   - Build `cacheEntryToFeature()` adapter with coordinate reversal (`[lat,lng] → [lng,lat]` for GeoJSON geometry)
-   - Guard on `polygonToCells()` output size at global zoom — if result > ~10K cells, fall back to API
-   - Normalize viewport polygon for antimeridian before passing to `polygonToCells()`
-   - `fetchRegionTiles()` reads from local cache post-preload (no API call)
-3. **`/qa`** after implementation — 26 new test paths to verify (test plan at `~/.gstack/projects/bobatgit-h3-population-app/bob-master-eng-review-test-plan-20260328-012600.md`)
+Client-side full dataset preload + R6 zoom gate — **SHIPPED to Cloud Run** (revision h3-population-app-00007-6zh).
+QA score: 97/100. Live at https://h3-population-app-62381780549.europe-west1.run.app
 
 ---
 
