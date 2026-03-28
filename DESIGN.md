@@ -48,13 +48,13 @@ Colors are keyed to **density (pop / km²)**, not raw tile population. This make
 
 | Band | Range (pop/km²) | Color | Notes |
 |------|-----------------|-------|-------|
-| d1 | < 9 | `#c8b890` | Very sparse — agriculture, tundra |
+| d1 | ≤ 9 | `#c8b890` | Very sparse — agriculture, tundra |
 | d2 | 10 – 99 | `#f0c080` | Sparse — former "low" anchor |
 | d3 | 100 – 499 | `#e09840` | Low-moderate |
 | d4 | 500 – 999 | `#d06020` | Moderate — former "mid" anchor |
 | d5 | 1,000 – 4,999 | `#b84010` | Dense suburban |
-| d6 | 5,000 – 10,000 | `#982010` | Urban |
-| d7 | > 10,000 | `#8b1a1a` | Urban core — former "high" anchor |
+| d6 | 5,000 – 9,999 | `#982010` | Urban |
+| d7 | ≥ 10,000 | `#8b1a1a` | Urban core — former "high" anchor |
 
 - **CSS classes:** `.hist-bar.d1` through `.hist-bar.d7`, `.tier-dot.d1` through `.tier-dot.d7`
 - **Rationale:** The amber → crimson progression is preserved and extended. Former tier anchors (low/mid/high) are embedded at d2/d4/d7.
