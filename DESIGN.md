@@ -99,14 +99,6 @@ const REGION_COLORS = [
 - **Medium:** `0 2px 10px rgba(0,0,0,0.2)` — panels and cards
 - **Large:** `0 4px 24px rgba(0,0,0,0.15)` — modals, elevated overlays
 
-### Dark Mode
-- Surface: `#1a1f2e` / Raised: `#1e2533` / BG: `#0f1117`
-- Accent: `#14b8a6` (teal-500 — slightly brighter in dark)
-- Border: `#2e3647` / Border light: `#232b3a`
-- Text: inverted — primary `#f1f5f9`, secondary `#cbd5e1`, muted `#94a3b8`
-- Tier heat scale: unchanged — heat colors read well on dark backgrounds
-- Strategy: reduce surface brightness; do not change accent saturation aggressively
-
 ## Spacing
 - **Base unit:** 4px
 - **Density:** Compact — this is a data-dense control sidebar; generous spacing wastes screen real estate

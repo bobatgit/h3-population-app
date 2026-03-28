@@ -518,8 +518,8 @@
             <thead>
                 <tr>
                     <th class="ct-label"></th>
-                    <th class="ct-d" id="compareHeadA">A</th>
-                    <th class="ct-d" id="compareHeadB">B</th>
+                    <th class="ct-d">A</th>
+                    <th class="ct-d">B</th>
                     <th class="ct-d">B &minus; A</th>
                 </tr>
             </thead>
@@ -1361,15 +1361,15 @@
             highlightedId = id;
             regionHistory.forEach(r => {
                 r.mapLayer.setStyle(r.id === id
-                    ? { color: '#ffffff', weight: 3 }
-                    : { color: '#4a90d9', weight: 1 }
+                    ? { color: r.color, weight: 2.5, opacity: 1,   fillOpacity: 0.15 }
+                    : { color: r.color, weight: 1,   opacity: 0.3, fillOpacity: 0.03 }
                 );
             });
         }
 
         function clearHighlight() {
             highlightedId = null;
-            regionHistory.forEach(r => r.mapLayer.setStyle({ color: r.color, weight: 1.5 }));
+            regionHistory.forEach(r => r.mapLayer.setStyle({ color: r.color, weight: 1.5, opacity: 1, fillOpacity: 0.08 }));
         }
 
         map.on('tooltipopen', (e) => {
@@ -1439,6 +1439,13 @@
 
             highlightRegion(id);
             renderRegionPanel();
+
+            // Mobile: stats card is hidden by CSS — show a toast summary instead
+            if (isMobile()) {
+                const stats = computeStats(region.tiles, H3_CELL_AREAS[region.resolution]);
+                showToast(`${region.name}: ${stats.count.toLocaleString()} tiles \u00b7 ${fmt(stats.pop.total)} people`);
+                return;
+            }
 
             // Populate header
             document.getElementById('statsCardSwatch').style.background = region.color;
@@ -1528,9 +1535,6 @@
             document.getElementById('bNameSwatch').style.background  = b.color;
             document.getElementById('bName').textContent             = b.name;
             document.getElementById('bResChip').textContent          = 'R' + b.resolution;
-
-            document.getElementById('compareHeadA').textContent = 'A';
-            document.getElementById('compareHeadB').textContent = 'B';
 
             // Histograms (width relative to own max band count)
             function buildHistHtml(stats) {
