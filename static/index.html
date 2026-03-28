@@ -85,6 +85,8 @@
         }
         .res-btn.active { background: #0d9488; color: white; }
         .res-btn:hover  { filter: brightness(0.96); }
+        .res-btn.disabled { opacity: 0.45; cursor: not-allowed; border-color: #d1d5db; color: #9ca3af; font-size: 10px; }
+        .res-btn.disabled:hover { filter: none; }
 
         /* Buttons */
         .btn {
@@ -426,6 +428,7 @@
                 <button class="density-pill" data-band="d6" style="background:#982010">5,000 – 10,000</button>
                 <button class="density-pill" data-band="d7" style="background:#8b1a1a">&gt; 10,000 <em>urban core</em></button>
             </div>
+            <div id="preloadIndicator" aria-live="polite" style="display:none;margin-top:5px"></div>
             <div class="stream-indicator" id="streamIndicator">
                 <div class="stream-dot"></div>
                 <span id="streamStatus">tiles render as they load</span>
@@ -527,6 +530,7 @@
 
     <script src="/static/vendor/leaflet.js"></script>
     <script src="/static/vendor/leaflet-draw.js"></script>
+    <script src="/static/vendor/h3.umd.min.js"></script>
     <script>
         // ── Constants ──────────────────────────────────────────────────────
         const H3_CELL_AREAS = { 4: 1770.3, 6: 36.13 };
@@ -558,7 +562,17 @@
         let streamAbortCtrl     = null;
         let currentCellArea  = H3_CELL_AREAS[4];
 
-        const tileCache      = new Map();  // h3_index → GeoJSON feature object
+        const tileCache      = new Map();  // h3_index → GeoJSON feature object (viewport cache)
+
+        // ── Preload cache ─────────────────────────────────────────────────
+        const r4Cache        = new Map();  // h3_index → {pop, boundary?}
+        const r6Cache        = new Map();  // h3_index → {pop, boundary?}
+        let r4FullyLoaded    = false;
+        let r6FullyLoaded    = false;
+        let r4PreloadStarted = false;
+        let r6PreloadStarted = false;
+        let r6UsedInSession  = false;  // true once user has selected R6 this session
+        const R6_MIN_ZOOM    = 8;      // R6 only available at this zoom level or higher
 
         const regionHistory  = [];
         let regionCounter    = 0;
@@ -691,8 +705,12 @@
         // ── Streaming indicator ────────────────────────────────────────────
         function setStreaming(loading) {
             isStreaming = loading;
+            // Suppress DOM updates while preload bar is showing
+            const pi = document.getElementById('preloadIndicator');
+            if (pi && pi.style.display !== 'none') return;
             const ind = document.getElementById('streamIndicator');
             const txt = document.getElementById('streamStatus');
+            if (!ind || !txt) return;
             if (loading) {
                 ind.classList.add('loading');
                 txt.textContent = 'loading\u2026';
@@ -725,9 +743,231 @@
             };
         }
 
-        // ── NDJSON streaming fetch ─────────────────────────────────────────
-        async function fetchTilesStreaming() {
-            // Cancel any in-flight stream from a previous viewport
+        // ── Shared NDJSON stream reader ────────────────────────────────────
+        // Reads response body line by line. Calls onMeta for any {_meta:...} line,
+        // onRecord for all other lines. Returns true on clean EOF; throws on error.
+        async function readNDJSONStream(response, onMeta, onRecord) {
+            const reader  = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer    = '';
+            try {
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop();
+                    for (const line of lines) {
+                        if (!line.trim()) continue;
+                        try {
+                            const parsed = JSON.parse(line);
+                            if (parsed._meta) { await onMeta(parsed._meta); }
+                            else              { await onRecord(parsed); }
+                        } catch (e) { /* skip malformed */ }
+                    }
+                }
+                if (buffer.trim()) {
+                    try {
+                        const parsed = JSON.parse(buffer);
+                        if (parsed._meta) { await onMeta(parsed._meta); }
+                        else              { await onRecord(parsed); }
+                    } catch (e) {}
+                }
+                return true;
+            } finally {
+                reader.releaseLock();
+            }
+        }
+
+        // ── Cache entry → GeoJSON Feature ─────────────────────────────────
+        // Converts a preload cache entry {pop, boundary?} into a GeoJSON Feature
+        // compatible with makeLayerOpts(). Boundaries are cached lazily on entry.
+        // R6 on mobile: boundaries are NOT cached to avoid OOM (recomputed per render).
+        const isMobile = () => window.innerWidth < 600 || navigator.maxTouchPoints > 0;
+
+        function cellBoundaryGeoJSON(h3Index) {
+            // h3.cellToBoundary returns [[lat,lng],...] — reverse to [lng,lat] for GeoJSON
+            const raw = h3.cellToBoundary(h3Index);
+            let coords = raw.map(([lat, lng]) => [lng, lat]);
+            // Antimeridian: if polygon spans >180° of longitude, shift negatives
+            const lngs = coords.map(c => c[0]);
+            if (Math.max(...lngs) - Math.min(...lngs) > 180) {
+                coords = coords.map(([lng, lat]) => [lng < 0 ? lng + 360 : lng, lat]);
+            }
+            coords.push(coords[0]); // close polygon
+            return coords;
+        }
+
+        function cacheEntryToFeature(h3Index, entry, resolution) {
+            const mobile = isMobile();
+            const skipCache = resolution === 6 && mobile;
+
+            if (!entry.boundary && !skipCache) {
+                entry.boundary = cellBoundaryGeoJSON(h3Index);
+            }
+
+            const coords = entry.boundary ?? cellBoundaryGeoJSON(h3Index);
+            return {
+                type: 'Feature',
+                geometry: { type: 'Polygon', coordinates: [coords] },
+                properties: {
+                    h3_index:     h3Index,
+                    population:   entry.pop,
+                    cell_area_km2: H3_CELL_AREAS[resolution],
+                }
+            };
+        }
+
+        // ── Viewport render from preload cache ────────────────────────────
+        // Uses h3.polygonToCells() to enumerate cells in the current viewport,
+        // looks each up in the preload cache, and rebuilds the Leaflet layer.
+        // Falls back to the API if the cell count is too large (global zoom).
+        function renderFromCache() {
+            const cache = activeResolution === 4 ? r4Cache : r6Cache;
+            const { minLat, maxLat, minLng, maxLng } = normalizeBounds(map.getBounds());
+
+            let viewportCells;
+            try {
+                if (minLng > maxLng) {
+                    // Antimeridian crossing — split into two rectangles
+                    const c1 = h3.polygonToCells(
+                        [[minLat, minLng], [minLat, 180],    [maxLat, 180],    [maxLat, minLng]],
+                        activeResolution
+                    );
+                    const c2 = h3.polygonToCells(
+                        [[minLat, -180],   [minLat, maxLng], [maxLat, maxLng], [maxLat, -180]],
+                        activeResolution
+                    );
+                    viewportCells = [...new Set([...c1, ...c2])];
+                } else {
+                    viewportCells = h3.polygonToCells(
+                        [[minLat, minLng], [minLat, maxLng], [maxLat, maxLng], [maxLat, minLng]],
+                        activeResolution
+                    );
+                }
+            } catch (e) {
+                console.error('polygonToCells error, falling back to API:', e);
+                fetchTilesStreamingAPI();
+                return;
+            }
+
+            // Guard: global zoom would produce too many cells — fall back to API
+            if (viewportCells.length > 10000) {
+                fetchTilesStreamingAPI();
+                return;
+            }
+
+            if (hexLayer) map.removeLayer(hexLayer);
+            hexLayer = L.geoJSON(null, makeLayerOpts()).addTo(map);
+            for (const h3Index of viewportCells) {
+                const entry = cache.get(h3Index);
+                if (!entry) continue;
+                const feature = cacheEntryToFeature(h3Index, entry, activeResolution);
+                if (shouldShow(feature)) hexLayer.addData(feature);
+            }
+        }
+
+        // ── Progress bar for preload ───────────────────────────────────────
+        function setPreloadProgress(resolution, received, total) {
+            if (resolution !== activeResolution) return;
+            const pi  = document.getElementById('preloadIndicator');
+            const ind = document.getElementById('streamIndicator');
+            if (!pi) return;
+            pi.style.display = '';
+            if (ind) ind.style.display = 'none';
+
+            if (total === null) {
+                // Indeterminate — pulsing dot (reuse stream-dot animation)
+                pi.innerHTML =
+                    `<div style="display:flex;align-items:center;gap:5px">` +
+                    `<div class="stream-dot" style="background:#0d9488;animation:sdot 1s infinite"></div>` +
+                    `<span style="font-size:10px;font-weight:700;color:#6b7280">Loading R${resolution} dataset\u2026</span>` +
+                    `</div>`;
+                return;
+            }
+
+            const pct = total > 0 ? Math.min(100, Math.round(received / total * 100)) : 0;
+            pi.innerHTML =
+                `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">` +
+                `<span style="font-size:10px;font-weight:700;color:#6b7280">Loading R${resolution} dataset\u2026</span>` +
+                `<span style="font-family:'Menlo','Monaco','Cascadia Code','Consolas',monospace;font-size:11px;color:#374151">${pct}%</span>` +
+                `</div>` +
+                `<div style="background:#e5e7eb;height:4px;border-radius:2px" ` +
+                `role="progressbar" aria-label="Loading R${resolution} dataset" ` +
+                `aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">` +
+                `<div style="background:#0d9488;height:100%;border-radius:2px;width:${pct}%;transition:width 0.15s ease-out"></div>` +
+                `</div>`;
+        }
+
+        function hidePreloadBar(resolution) {
+            if (resolution !== activeResolution) return;
+            const pi  = document.getElementById('preloadIndicator');
+            const ind = document.getElementById('streamIndicator');
+            if (!pi) return;
+            pi.style.transition = 'opacity 0.3s ease-out';
+            pi.style.opacity    = '0';
+            setTimeout(() => {
+                pi.style.display  = 'none';
+                pi.style.opacity  = '';
+                pi.style.transition = '';
+                pi.innerHTML      = '';
+                // Restore stream-indicator (or keep hidden if fully loaded)
+                const fullyLoaded = activeResolution === 4 ? r4FullyLoaded : r6FullyLoaded;
+                if (ind) ind.style.display = fullyLoaded ? 'none' : '';
+            }, 300);
+        }
+
+        // ── Full dataset preload ───────────────────────────────────────────
+        async function preloadDataset(resolution) {
+            const cache = resolution === 4 ? r4Cache : r6Cache;
+            let total    = null;
+            let received = 0;
+
+            setPreloadProgress(resolution, 0, null); // indeterminate until _meta arrives
+
+            try {
+                const response = await fetch(`/api/full_dataset?resolution=${resolution}`);
+                if (!response.ok || !response.body) {
+                    hidePreloadBar(resolution);
+                    return;
+                }
+
+                await readNDJSONStream(
+                    response,
+                    (meta) => {
+                        total = meta.total ?? null;
+                        setPreloadProgress(resolution, received, total);
+                    },
+                    async (record) => {
+                        cache.set(record.h3, { pop: record.pop });
+                        received++;
+                        if (received % 5000 === 0) {
+                            setPreloadProgress(resolution, received, total);
+                            await new Promise(r => setTimeout(r, 0)); // yield main thread
+                        }
+                    }
+                );
+
+                // Mark fully loaded
+                if (resolution === 4) r4FullyLoaded = true;
+                else                  r6FullyLoaded = true;
+
+                setPreloadProgress(resolution, received, total); // final update at 100%
+                setTimeout(() => hidePreloadBar(resolution), 200);
+
+                // Re-render if this is the active resolution
+                if (resolution === activeResolution) renderFromCache();
+
+            } catch (err) {
+                console.error(`R${resolution} preload error:`, err);
+                hidePreloadBar(resolution);
+                // App remains usable via viewport API fallback
+            }
+        }
+
+        // ── NDJSON streaming fetch (viewport, API-based) ───────────────────
+        // Internal — called when preload cache isn't ready yet, or as fallback.
+        async function fetchTilesStreamingAPI() {
             if (streamAbortCtrl) streamAbortCtrl.abort();
             streamAbortCtrl = new AbortController();
             const signal = streamAbortCtrl.signal;
@@ -737,16 +977,12 @@
             const params   = new URLSearchParams({
                 min_lat: minLat, max_lat: maxLat,
                 min_lng: minLng, max_lng: maxLng,
-                min_pop: popRange.min_pop,  max_pop: popRange.max_pop,
+                min_pop: popRange.min_pop, max_pop: popRange.max_pop,
                 resolution: activeResolution,
             });
 
             setStreaming(true);
-
-            // Keep existing layer on pan/zoom — only init fresh layer on first load
-            if (!hexLayer) {
-                hexLayer = L.geoJSON(null, makeLayerOpts()).addTo(map);
-            }
+            if (!hexLayer) hexLayer = L.geoJSON(null, makeLayerOpts()).addTo(map);
 
             try {
                 const response = await fetch(`/api/hexagons?${params}`, { signal });
@@ -756,44 +992,19 @@
                     return;
                 }
 
-                const reader  = response.body.getReader();
-                const decoder = new TextDecoder();
-                let buffer    = '';
-                let streamComplete = false;
+                let metaReceived = false;
+                let truncated    = false;
+                await readNDJSONStream(
+                    response,
+                    (meta) => { metaReceived = true; if (meta.truncated) truncated = true; },
+                    (parsed) => { if (cacheAdd(parsed) && shouldShow(parsed)) hexLayer.addData(parsed); }
+                );
 
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-                    buffer += decoder.decode(value, { stream: true });
-                    const lines = buffer.split('\n');
-                    buffer = lines.pop();  // hold incomplete last line
+                if (truncated)    showToast('Tile cap reached \u2014 zoom in for full detail.');
+                if (!metaReceived) showToast('Partial data \u2014 pan to reload missing tiles.');
 
-                    for (const line of lines) {
-                        if (!line.trim()) continue;
-                        try {
-                            const parsed = JSON.parse(line);
-                            if (parsed._meta) { streamComplete = true; if (parsed._meta.truncated) showToast('Tile cap reached \u2014 zoom in for full detail.'); continue; }
-                            if (cacheAdd(parsed) && shouldShow(parsed)) {
-                                hexLayer.addData(parsed);
-                            }
-                        } catch (e) { /* skip malformed line */ }
-                    }
-                }
-                // Flush remainder
-                if (buffer.trim()) {
-                    try {
-                        const parsed = JSON.parse(buffer);
-                        if (parsed._meta) { streamComplete = true; if (parsed._meta.truncated) showToast('Tile cap reached \u2014 zoom in for full detail.'); }
-                        else if (cacheAdd(parsed) && shouldShow(parsed)) {
-                            hexLayer.addData(parsed);
-                        }
-                    } catch (e) {}
-                }
-                if (!streamComplete) {
-                    showToast('Partial data \u2014 pan to reload missing tiles.');
-                }
             } catch (err) {
-                if (err.name === 'AbortError') { setStreaming(false); return; }  // cancelled by newer pan — silent
+                if (err.name === 'AbortError') { setStreaming(false); return; }
                 console.error(err);
                 showToast('Partial data \u2014 pan to reload missing tiles.');
             }
@@ -801,14 +1012,49 @@
             setStreaming(false);
         }
 
+        // ── Public fetch entry point ───────────────────────────────────────
+        // Renders from preload cache when available; falls back to streaming API.
+        function fetchTilesStreaming() {
+            const fullyLoaded = activeResolution === 4 ? r4FullyLoaded : r6FullyLoaded;
+            if (fullyLoaded) { renderFromCache(); return; }
+            fetchTilesStreamingAPI();
+        }
+
         function debouncedLoad() {
             clearTimeout(loadTimeout);
             loadTimeout = setTimeout(fetchTilesStreaming, 300);
         }
 
-        // Fetch ALL tiles for a bounding box (all bands) — used when saving a region.
-        // Results are merged into tileCache and returned as an array for region.tiles.
+        // ── Fetch region tiles (all bands) ────────────────────────────────
+        // Post-preload: reads directly from the local cache via polygonToCells.
+        // Pre-preload: streams from /api/hexagons as before.
         async function fetchRegionTiles(bounds, resolution) {
+            const fullyLoaded = resolution === 4 ? r4FullyLoaded : r6FullyLoaded;
+            const cache       = resolution === 4 ? r4Cache : r6Cache;
+
+            if (fullyLoaded) {
+                const { minLat, maxLat, minLng, maxLng } = normalizeBounds(bounds);
+                let regionCells;
+                if (minLng > maxLng) {
+                    const c1 = h3.polygonToCells(
+                        [[minLat, minLng], [minLat, 180],    [maxLat, 180],    [maxLat, minLng]], resolution);
+                    const c2 = h3.polygonToCells(
+                        [[minLat, -180],   [minLat, maxLng], [maxLat, maxLng], [maxLat, -180]],  resolution);
+                    regionCells = [...new Set([...c1, ...c2])];
+                } else {
+                    regionCells = h3.polygonToCells(
+                        [[minLat, minLng], [minLat, maxLng], [maxLat, maxLng], [maxLat, minLng]], resolution);
+                }
+                const tiles = [];
+                for (const h3Index of regionCells) {
+                    const entry = cache.get(h3Index);
+                    if (!entry) continue;
+                    tiles.push(cacheEntryToFeature(h3Index, entry, resolution));
+                }
+                return tiles;
+            }
+
+            // Pre-preload: stream from API
             const { minLat, maxLat, minLng, maxLng } = normalizeBounds(bounds);
             const params = new URLSearchParams({
                 min_lat: minLat, max_lat: maxLat,
@@ -819,43 +1065,17 @@
             const response = await fetch(`/api/hexagons?${params}`);
             if (!response.ok || !response.body) throw new Error('Server error fetching region tiles');
 
-            const reader  = response.body.getReader();
-            const decoder = new TextDecoder();
-            let buffer    = '';
-            const tiles   = [];
-            let streamComplete = false;
-
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                buffer += decoder.decode(value, { stream: true });
-                const lines = buffer.split('\n');
-                buffer = lines.pop();
-                for (const line of lines) {
-                    if (!line.trim()) continue;
-                    try {
-                        const parsed = JSON.parse(line);
-                        if (parsed._meta) { streamComplete = true; continue; }
-                        tiles.push(parsed);
-                        if (cacheAdd(parsed) && shouldShow(parsed) && hexLayer) {
-                            hexLayer.addData(parsed);
-                        }
-                    } catch (e) {}
+            const tiles = [];
+            let metaReceived = false;
+            await readNDJSONStream(
+                response,
+                (_meta) => { metaReceived = true; },
+                (parsed) => {
+                    tiles.push(parsed);
+                    if (cacheAdd(parsed) && shouldShow(parsed) && hexLayer) hexLayer.addData(parsed);
                 }
-            }
-            if (buffer.trim()) {
-                try {
-                    const parsed = JSON.parse(buffer);
-                    if (parsed._meta) { streamComplete = true; }
-                    else {
-                        tiles.push(parsed);
-                        if (cacheAdd(parsed) && shouldShow(parsed) && hexLayer) {
-                            hexLayer.addData(parsed);
-                        }
-                    }
-                } catch (e) {}
-            }
-            if (!streamComplete) throw new Error('Region data stream was truncated \u2014 try again.');
+            );
+            if (!metaReceived) throw new Error('Region data stream was truncated \u2014 try again.');
             return tiles;
         }
 
@@ -1369,10 +1589,22 @@
                 const band = btn.dataset.band;
                 activeBands[band] = !activeBands[band];
                 btn.classList.toggle('inactive', !activeBands[band]);
-                rebuildLayer();
+                const fullyLoaded = activeResolution === 4 ? r4FullyLoaded : r6FullyLoaded;
+                if (fullyLoaded) renderFromCache(); else rebuildLayer();
                 updateURL();
             });
         });
+
+        // ── R6 zoom gate ───────────────────────────────────────────────────
+        function updateR6Availability() {
+            const r6Btn = document.querySelector('.res-btn[data-res="6"]');
+            if (!r6Btn) return;
+            const available = map.getZoom() >= R6_MIN_ZOOM;
+            r6Btn.disabled = !available;
+            r6Btn.classList.toggle('disabled', !available);
+            r6Btn.textContent = available ? 'R6 ~36 km²' : 'R6 needs z8+';
+            r6Btn.title = available ? '' : 'Zoom in to level 8 or higher to use R6';
+        }
 
         // ── Resolution buttons ─────────────────────────────────────────────
         document.querySelectorAll('.res-btn').forEach(btn => {
@@ -1385,6 +1617,34 @@
                 btn.classList.add('active');
                 tileCache.clear();
                 if (hexLayer) { map.removeLayer(hexLayer); hexLayer = null; }
+
+                // Track that user has used R6 this session (for auto-restore on zoom-in)
+                if (res === 6) r6UsedInSession = true;
+
+                // First R6 selection: start background preload
+                if (res === 6 && !r6PreloadStarted) {
+                    r6PreloadStarted = true;
+                    preloadDataset(6);
+                }
+
+                // Sync progress bar visibility for the new resolution
+                const pi  = document.getElementById('preloadIndicator');
+                const ind = document.getElementById('streamIndicator');
+                const fullyLoaded = res === 4 ? r4FullyLoaded : r6FullyLoaded;
+                const preloadActive = res === 4 ? (r4PreloadStarted && !r4FullyLoaded)
+                                                : (r6PreloadStarted && !r6FullyLoaded);
+                if (fullyLoaded) {
+                    if (pi)  { pi.style.display = 'none'; }
+                    if (ind) { ind.style.display = 'none'; }
+                } else if (preloadActive) {
+                    // preloadDataset will call setPreloadProgress shortly to repopulate
+                    if (ind) ind.style.display = 'none';
+                } else {
+                    // No preload started yet — show normal stream indicator
+                    if (pi)  pi.style.display = 'none';
+                    if (ind) ind.style.display = '';
+                }
+
                 fetchTilesStreaming();
                 updateURL();
             });
@@ -1393,20 +1653,53 @@
         // ── Map events ─────────────────────────────────────────────────────
         map.on('moveend', () => { debouncedLoad(); updateURL(); });
 
+        map.on('zoomend', () => {
+            const zoom = map.getZoom();
+            updateR6Availability();
+            if (activeResolution === 6 && zoom < R6_MIN_ZOOM) {
+                // Auto-switch to R4 — R6 cells too numerous at this zoom
+                document.querySelector('.res-btn[data-res="4"]').click();
+                showToast('Switched to R4 \u2014 zoom back in to use R6');
+            } else if (activeResolution === 4 && zoom >= R6_MIN_ZOOM && r6UsedInSession) {
+                // Auto-restore R6 if user had it active this session
+                document.querySelector('.res-btn[data-res="6"]').click();
+            }
+        });
+
         // ── CSV export ─────────────────────────────────────────────────────
         document.getElementById('exportBtn').addEventListener('click', () => {
-            const features = [...tileCache.values()].filter(f => shouldShow(f));
-            if (!features.length) { alert('No hexagons loaded.'); return; }
-            const rows = ['h3_index,resolution,population,lat,lng,area_km2,density_per_km2'];
-            features.forEach(f => {
-                const p    = f.properties;
-                const area = p.cell_area_km2 ?? currentCellArea;
-                rows.push(
-                    `${p.h3_index},${activeResolution},${p.population},` +
-                    `${p.lat.toFixed(6)},${p.lng.toFixed(6)},` +
-                    `${area},${(p.population / area).toFixed(1)}`
-                );
-            });
+            const fullyLoaded = activeResolution === 4 ? r4FullyLoaded : r6FullyLoaded;
+            const cache       = activeResolution === 4 ? r4Cache : r6Cache;
+            const cellArea    = currentCellArea;
+            const rows        = ['h3_index,resolution,population,lat,lng,area_km2,density_per_km2'];
+
+            if (fullyLoaded) {
+                // Export from full local cache (all tiles for active resolution)
+                for (const [h3Index, entry] of cache.entries()) {
+                    const feature = cacheEntryToFeature(h3Index, entry, activeResolution);
+                    if (!shouldShow(feature)) continue;
+                    const [lat, lng] = h3.cellToLatLng(h3Index);
+                    rows.push(
+                        `${h3Index},${activeResolution},${entry.pop},` +
+                        `${lat.toFixed(6)},${lng.toFixed(6)},` +
+                        `${cellArea},${(entry.pop / cellArea).toFixed(1)}`
+                    );
+                }
+            } else {
+                // Fallback: export from viewport tile cache
+                for (const f of tileCache.values()) {
+                    if (!shouldShow(f)) continue;
+                    const p    = f.properties;
+                    const area = p.cell_area_km2 ?? cellArea;
+                    rows.push(
+                        `${p.h3_index},${activeResolution},${p.population},` +
+                        `${(p.lat ?? '').toString()},${(p.lng ?? '').toString()},` +
+                        `${area},${(p.population / area).toFixed(1)}`
+                    );
+                }
+            }
+
+            if (rows.length <= 1) { alert('No hexagons loaded.'); return; }
             const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
             const a    = Object.assign(document.createElement('a'), {
                 href: URL.createObjectURL(blob),
@@ -1478,7 +1771,19 @@
 
         // ── Init ───────────────────────────────────────────────────────────
         loadFromURL();
+        // If URL had res=6 but initial zoom is below the gate, silently fall back to R4
+        if (activeResolution === 6 && map.getZoom() < R6_MIN_ZOOM) {
+            activeResolution = 4;
+            currentCellArea  = H3_CELL_AREAS[4];
+            document.querySelectorAll('.res-btn').forEach(btn => {
+                btn.classList.toggle('active', parseInt(btn.dataset.res) === 4);
+            });
+        }
+        updateR6Availability();
         fetchTilesStreaming();
+        // Start R4 full dataset preload in the background
+        r4PreloadStarted = true;
+        preloadDataset(4);
     </script>
 </body>
 </html>

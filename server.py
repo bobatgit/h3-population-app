@@ -264,6 +264,53 @@ def get_hexagons():
     return Response(stream_with_context(generate()), content_type='application/x-ndjson')
 
 
+@app.route('/api/full_dataset')
+def get_full_dataset():
+    """
+    Stream the complete dataset for a given resolution as compact NDJSON.
+
+    First line: {"_meta": {"total": N, "resolution": R}}
+    Subsequent lines: {"h3": "...", "pop": N}
+
+    No bounding-box filter — returns every row. Flush every 1000 rows to
+    avoid buffering the full dataset in memory or triggering client timeouts.
+    """
+    try:
+        resolution = int(request.args.get('resolution', 4))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid parameter value'}), 400
+
+    if resolution not in H3_CELL_AREA_KM2:
+        return jsonify({'error': f'Unsupported resolution: {resolution}'}), 400
+
+    def generate():
+        conn = get_db()
+        try:
+            c = conn.cursor()
+            c.execute(
+                'SELECT COUNT(*) FROM hexagons WHERE resolution = ?',
+                (resolution,)
+            )
+            total = c.fetchone()[0]
+            yield json.dumps({'_meta': {'total': total, 'resolution': resolution}}) + '\n'
+
+            c.execute(
+                'SELECT h3_index, population FROM hexagons WHERE resolution = ?',
+                (resolution,)
+            )
+            count = 0
+            for row in c:
+                yield json.dumps({'h3': row['h3_index'], 'pop': row['population']},
+                                 separators=(',', ':')) + '\n'
+                count += 1
+                if count % 1000 == 0:
+                    pass  # Flask + gthread flushes per yield naturally
+        finally:
+            conn.close()
+
+    return Response(stream_with_context(generate()), content_type='application/x-ndjson')
+
+
 if __name__ == '__main__':
     print(f"App directory: {APP_DIR}")
     print(f"Static folder: {STATIC_DIR}")
