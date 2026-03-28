@@ -263,6 +263,16 @@
             border-top: 1px solid #f3f4f6;
             font-size: 10px; color: #9ca3af;
         }
+        .panel-attribution {
+            margin-top: 10px; padding-top: 8px;
+            border-top: 1px solid #f3f4f6;
+            font-size: 10px; color: #9ca3af;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        .panel-attribution a {
+            color: #9ca3af; text-decoration: underline;
+        }
+        .panel-attribution a:hover { color: #0d9488; }
         .stats-empty {
             font-size: 11px; color: #9ca3af; font-style: italic;
             text-align: center; padding: 12px 0;
@@ -474,6 +484,12 @@
                 <span>&le;9</span><span>100</span><span>500</span><span>1k</span><span>5k</span><span>&ge;10k</span>
             </div>
             <div class="legend-sub">pop / km² &nbsp;&middot;&nbsp; consistent across R4 and R6</div>
+        </div>
+
+        <div class="panel-attribution">
+            Data: <a href="https://www.kontur.io/datasets/population-dataset/" target="_blank" rel="noopener">Kontur Population</a>
+            &nbsp;&middot;&nbsp;
+            <a href="https://github.com/bobatgit/h3-population-app" target="_blank" rel="noopener">GitHub</a>
         </div>
     </div>
 
