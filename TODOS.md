@@ -104,43 +104,29 @@ hexLayer.eachLayer(layer => {
 
 ---
 
-### Playwright E2E Test Suite — Region History State Machine
+### E2E Test Suite — Playwright
 
-**What:** Add Playwright E2E tests for the region history system introduced in the Region History + Cloud Run sprint.
+**What:** Add Playwright E2E tests covering the two major untested feature areas: the region history system and the client-side preload lifecycle.
 
-**Why:** The "exactly 2 checked → compare enables" logic, delete cascades, and 10-region limit are edge cases with no test coverage. `/qa` catches visible regressions but not subtle state bugs that could break silently across future sprints.
+**Why:** No automated test infrastructure exists. `/qa` catches visible regressions but not subtle state bugs that break silently across sprints.
 
-**Context:** As of 2026-03-25, all 17 new code paths from Feature 1 are untested. Priority flows: (1) draw-save-compare, (2) tile popup, (3) delete cascade, (4) empty region toast. Test plan at `~/.gstack/projects/bobatgit-h3-population-app/bob-master-eng-review-test-plan-20260325-222108.md`.
+#### Client tests (browser behavior)
 
-**Depends on:** Feature 1 implementation complete.
+- **Region history state machine:** "exactly 2 checked → compare enables" logic, delete cascades, 10-region cap, empty region toast
+- **Preload lifecycle:** R4 loads on page load with progress bar → pan/zoom with zero `/api/hexagons` calls; R6 preload on first click, background continuation when switching back to R4
+- **Render from cache:** viewport tiles render correctly post-preload; density band toggle produces no API calls
+- **CSV export:** full 71K-tile cache export (R4 fully loaded) vs visible-viewport-only fallback (pre-load)
+- **Stream error fallback:** truncated stream does not set `r4FullyLoaded`/`r6FullyLoaded`; app falls back to API correctly
+- **R6 zoom gate:** button disabled below zoom 8, auto-switch to R4 on zoom-out, auto-restore on zoom-in
 
----
+#### Server tests (API behavior)
 
-### Playwright E2E Test Suite — Client-Side Full Dataset Loading
+- **`/api/full_dataset`:** returns `_meta` first line with correct `total`; emits `{"_done":true}` as final line; returns 429 when semaphore is saturated (mock 2 concurrent streams)
+- **`/api/hexagons`:** bounding box filter correctness; antimeridian split query; `_meta.truncated: true` when 200K cap is hit
+- **`/api/region_stats`:** tier counts match raw data; antimeridian split; empty bounding box returns zeroes
+- **Input validation:** lat/lng out of range, unsupported resolution, non-integer parameters all return 400
 
-**What:** Add Playwright E2E tests for the preload feature introduced in the Client-Side Dataset Loading sprint.
-
-**Why:** 26 new code paths have zero test coverage. Critical paths include: viewport render from cache (no API calls post-preload), R6 preload lifecycle, region draw from cache, CSV export of full dataset, and graceful fallback on stream error.
-
-**Context:** Test plan artifact at `~/.gstack/projects/bobatgit-h3-population-app/bob-master-eng-review-test-plan-20260328-012600.md`. Priority flows: (1) page load → R4 preload → pan with no API calls, (2) R6 preload lifecycle + background continuation, (3) region draw instant post-preload, (4) CSV export all-tiles vs visible-tiles. Known critical gaps: `polygonToCells()` at global zoom (return guard), antimeridian crossing with viewport polygon.
-
-**Depends on:** Client-side dataset loading feature implementation complete.
-
----
-
-### Progress Bar A11y Audit — VoiceOver / NVDA Verification
-
-**What:** After implementing the "Loading dataset..." progress bar, verify that `aria-valuenow` updates are announced correctly by VoiceOver (macOS/iOS) and NVDA (Windows), and that DOM removal on completion is handled without spurious screen reader output.
-
-**Why:** The a11y spec is written into the design doc (`role="progressbar"`, `aria-valuenow`, `aria-label`, DOM removal on completion) but live screen reader behavior — especially dynamic `aria-valuenow` updates during streaming — must be verified on actual assistive technology. The streaming updates happen ~every 5000 tiles; some screen readers batch or skip intermediate values.
-
-**Pros:** Catches screen reader regressions before they reach the internal analyst audience. Aria-live region behavior varies by browser/SR combination.
-
-**Cons:** Requires VoiceOver or NVDA setup. Low urgency for an internal analyst tool.
-
-**Context:** Design spec written 2026-03-28 via `/plan-design-review`. Progress bar uses `role="progressbar"` with `aria-valuenow` updated incrementally. Indeterminate state omits `aria-valuenow`. Element removed from DOM on completion (not `display:none`).
-
-**Depends on:** Progress bar implementation complete (Client-Side Full Dataset Loading sprint).
+**Depends on:** Both region history and client-side preload features shipped (they are, as of 2026-03-28).
 
 ---
 

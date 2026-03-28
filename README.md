@@ -62,7 +62,12 @@ Colours are keyed to **density (pop/km²)** — zoom-invariant across R4 and R6.
 
 ### GET /api/full_dataset
 
-Streams the complete dataset for a given resolution as compact NDJSON. No bounding-box filter — returns every row. First line is a metadata sentinel: `{"_meta": {"total": N, "resolution": R}}`. Used by the client-side preload.
+Streams the complete dataset for a given resolution as compact NDJSON. No bounding-box filter — returns every row. Used by the client-side preload.
+
+- First line: `{"_meta": {"total": N, "resolution": R}}`
+- Data lines: `{"h3": "...", "pop": N}`
+- Final line: `{"_done": true}` — confirms the stream completed without truncation
+- Returns **429** if two concurrent full-dataset streams are already active (Cloud Run OOM guard)
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
