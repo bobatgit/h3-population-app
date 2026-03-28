@@ -1,6 +1,8 @@
 # H3 Population Explorer
 
-Interactive web app for exploring global population density using Uber's H3 hexagonal grid. Supports R4 (~1,770 km²/cell) for regional overviews and R6 (~36 km²/cell) for city-level detail. Tiles are coloured by **density (pop/km²)**, not raw population, so the same geography shows the same colour at both zoom levels.
+Interactive web app for exploring global population density using Uber's H3 hexagonal grid and Kontur's dataset. Supports R4 (~1,770 km²/cell) for regional overviews and R6 (~36 km²/cell) for city-level detail. Tiles are coloured by **density (pop/km²)**, not raw population, so the same geography shows the same colour at both zoom levels.
+
+Source for the Kontur dataset can be found here: https://www.kontur.io/datasets/population-dataset/
 
 Deployed on Cloud Run: `hexamap-explorer` (europe-west1).
 
