@@ -17,16 +17,18 @@ Open http://localhost:5000.
 
 ## Features
 
+- **Client-Side Preload** — R4 (~71K tiles, ~4 MB) loads fully on page load; R6 (~2M tiles, ~30 MB) loads on first selection. Post-preload, all pan/zoom/filter interactions are instant with zero API calls.
+- **R6 Zoom Gate** — R6 is only available at zoom 8+. Zooming out auto-switches to R4 with a toast; zooming back in auto-restores R6 if the user had it active.
 - **7 Density Bands** — Tiles coloured by pop/km², split across 7 toggleable bands (d1–d7): very sparse → urban core. Zoom-invariant across R4/R6.
-- **NDJSON Streaming** — Tiles stream in as they load (no page freeze). In-flight requests are cancelled on pan/zoom. Hard cap: 200K tiles per request to prevent OOM.
-- **Session Tile Cache** — Up to 150K tiles cached client-side (FIFO eviction). Revisiting a viewport is instant.
+- **NDJSON Streaming** — Tiles stream in as they load (no page freeze). Hard cap: 200K tiles per viewport request to prevent OOM; full dataset uses `/api/full_dataset` with no cap.
+- **Session Tile Cache** — Up to 150K tiles cached client-side (FIFO eviction) for pre-preload fallback.
 - **Region History** — Draw rectangles on the map to save up to 10 named regions. Each gets a colour swatch and a density histogram.
 - **Compare Card** — Check exactly 2 regions to open a side-by-side comparison: tile count, total population, area, avg density, and per-band histogram.
 - **Tile Popups** — Click any hexagon for H3 index, population, density chip, band, and resolution.
 - **Stats Bar** — Live viewport summary: tile count, total population, avg density/km².
 - **URL State** — Map position, zoom, resolution, and active density bands are encoded in the URL. Bookmark or share any view.
-- **CSV Export** — Download all visible tiles with h3_index, resolution, population, lat/lng, area, and density columns.
-- **Offline-ready** — Leaflet and Leaflet.draw are vendored locally. No CDN required.
+- **CSV Export** — Downloads all tiles for the active resolution (full dataset when preloaded, visible viewport otherwise).
+- **Offline-ready** — Leaflet, Leaflet.draw, and h3-js are vendored locally. No CDN required.
 - **Mobile** — Sidebar collapses behind a hamburger toggle on narrow viewports.
 
 ## Density Bands
@@ -50,13 +52,21 @@ Colours are keyed to **density (pop/km²)** — zoom-invariant across R4 and R6.
 | `server.py` | Flask API server |
 | `hex_population.db` | SQLite — 71,283 R4 hexagons + 2,016,971 R6 hexagons (Kontur Population, Nov 2023) |
 | `static/index.html` | Single-page frontend |
-| `static/vendor/` | Vendored Leaflet 1.9.4 + Leaflet.draw 1.0.4 |
+| `static/vendor/` | Vendored Leaflet 1.9.4 + Leaflet.draw 1.0.4 + h3-js 4.1.0 (UMD) |
 | `build_database.py` | Rebuild the database from Kontur source data |
 | `Dockerfile` | Container build for Cloud Run — gunicorn gthread workers (2×4 threads) |
 | `deploy.sh` | Cloud Run deployment script |
 | `DESIGN.md` | Design system — colours, typography, spacing, component patterns |
 
 ## API
+
+### GET /api/full_dataset
+
+Streams the complete dataset for a given resolution as compact NDJSON. No bounding-box filter — returns every row. First line is a metadata sentinel: `{"_meta": {"total": N, "resolution": R}}`. Used by the client-side preload.
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `resolution` | `4` or `6` | `4` |
 
 ### GET /api/hexagons
 
