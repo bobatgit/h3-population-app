@@ -23,8 +23,10 @@ table is wrong and must be fixed in the same change that revealed it.
 | Trigger filter | `server.py`, `requirements.txt`, `static/**`, `deploy_gcp/**` | `gcloud builds triggers describe deploy-master --region=global --format=value(includedFiles)` |
 | Database bucket | `gs://h3-population-app-data`, `europe-west1`, uniform access, anonymously readable | `gcloud storage buckets describe gs://h3-population-app-data` |
 | Database object | `hex_population.db`, 612,225,024 bytes | `gcloud storage objects describe gs://h3-population-app-data/hex_population.db --format=value(size)` |
-| Build account (trigger) | `62381780549-compute@developer.gserviceaccount.com` — still the default account; replaced by #8 | `gcloud builds get-default-service-account` |
+| Build account (trigger) | `h3-build@hexamap-explorer.iam.gserviceaccount.com` — five project-level roles | `gcloud builds triggers describe deploy-master --region=global --format=value(serviceAccount)` |
 | Runtime account (Cloud Run) | `h3-app-run@hexamap-explorer.iam.gserviceaccount.com`, **deliberately has no IAM roles** | `gcloud run services describe h3-population-app --region=europe-west1 --format=value(spec.template.spec.serviceAccountName)` |
+| Default Compute account | `62381780549-compute@developer.gserviceaccount.com` — **zero role bindings**, kept but powerless | `gcloud projects get-iam-policy hexamap-explorer --flatten=bindings --filter=bindings.members:62381780549-compute@developer.gserviceaccount.com` |
+| Build logs bucket | `gs://hexamap-explorer_cloudbuild`, set by `logsBucket` in `cloudbuild.yaml` | `gcloud builds describe <build-id> --format=value(logsBucket)` |
 | Enabled APIs | `run`, `cloudbuild`, `artifactregistry`, `storage` | `gcloud services list --enabled` |
 | Runtime shape | 1 vCPU, 1 GiB, 0 to 1 instances, 300 s timeout, CPU boost on, concurrency 80 | `gcloud run services describe h3-population-app --region=europe-west1 --format=yaml` |
 
@@ -36,12 +38,18 @@ token it can obtain unlocks nothing.
 
 | Identity | Used for | Roles |
 |---|---|---|
-| `h3-app-run@hexamap-explorer.iam.gserviceaccount.com` | Cloud Run runtime | None |
-| `62381780549-compute@developer.gserviceaccount.com` | Build and deploy | `run.admin`, `artifactregistry.writer`, `iam.serviceAccountUser`, `logging.logWriter`, plus the project default `roles/editor` |
+| `h3-app-run@hexamap-explorer.iam.gserviceaccount.com` | Cloud Run runtime | **None** |
+| `h3-build@hexamap-explorer.iam.gserviceaccount.com` | Build and deploy | `run.admin`, `artifactregistry.writer`, `iam.serviceAccountUser`, `logging.logWriter`, `cloudbuild.builds.builder`, plus `storage.objectAdmin` on the staging bucket only |
+| `62381780549-compute@developer.gserviceaccount.com` | Nothing | **None** |
 
-The build account is the remaining weak point: it is the Compute Engine default account and it holds
-`roles/editor`, which nobody granted on purpose. Issue #8 replaces it with a purpose-built account and
-strips the default. Until then, do not add a service account key or widen these roles.
+The project default account still exists but holds no bindings, so a VM created tomorrow without an
+explicit account inherits it and gets nothing. That is the intent.
+
+`roles/editor` had been sitting on that default account without anyone granting it. It was removed in
+#8, and it was the broadest binding this project ever had.
+
+Because the default account can no longer build, every manual build must pass `--service-account`
+explicitly (gotcha 10).
 
 ## How a deploy happens
 
@@ -128,7 +136,9 @@ set PATH=%PATH%;C:\Users\bob\Pi\tools\gcloud\google-cloud-sdk\bin
 ```
 
 ```bash
-gcloud builds submit --config deploy_gcp/cloudbuild.yaml --substitutions=SHORT_SHA=<git short sha> .
+gcloud builds submit --config deploy_gcp/cloudbuild.yaml \
+  --substitutions=SHORT_SHA=<git short sha> \
+  --service-account=projects/hexamap-explorer/serviceAccounts/h3-build@hexamap-explorer.iam.gserviceaccount.com .
 ```
 
 Pass `SHORT_SHA` by hand here: Cloud Build fills it in automatically only for trigger builds.
@@ -154,15 +164,34 @@ gcloud storage buckets create gs://h3-population-app-data --location=europe-west
 python build_database.py --upload --bucket h3-population-app-data
 gcloud storage buckets add-iam-policy-binding gs://h3-population-app-data --member=allUsers --role=roles/storage.objectViewer
 
-gcloud builds get-default-service-account --format=value(service_account_email)
 ```
 
-Grant `roles/run.admin`, `roles/iam.serviceAccountUser`, `roles/artifactregistry.writer` and
-`roles/logging.logWriter` to whatever the last command returns. For this project that is
-`62381780549-compute@developer.gserviceaccount.com`, the Compute Engine default account — **not** the
-legacy Cloud Build account.
+Create the two identities and give the build account only what it needs:
 
-Then connect the repository in the console and create the trigger (see gotcha 4 and 7).
+```bash
+gcloud iam service-accounts create h3-app-run --display-name=H3-app-runtime
+gcloud iam service-accounts create h3-build --display-name=H3-build-and-deploy
+
+gcloud projects add-iam-policy-binding hexamap-explorer --member=serviceAccount:h3-build@hexamap-explorer.iam.gserviceaccount.com --role=roles/run.admin --condition=None --quiet
+gcloud projects add-iam-policy-binding hexamap-explorer --member=serviceAccount:h3-build@hexamap-explorer.iam.gserviceaccount.com --role=roles/artifactregistry.writer --condition=None --quiet
+gcloud projects add-iam-policy-binding hexamap-explorer --member=serviceAccount:h3-build@hexamap-explorer.iam.gserviceaccount.com --role=roles/iam.serviceAccountUser --condition=None --quiet
+gcloud projects add-iam-policy-binding hexamap-explorer --member=serviceAccount:h3-build@hexamap-explorer.iam.gserviceaccount.com --role=roles/logging.logWriter --condition=None --quiet
+gcloud projects add-iam-policy-binding hexamap-explorer --member=serviceAccount:h3-build@hexamap-explorer.iam.gserviceaccount.com --role=roles/cloudbuild.builds.builder --condition=None --quiet
+
+gcloud storage buckets add-iam-policy-binding gs://hexamap-explorer_cloudbuild --member=serviceAccount:h3-build@hexamap-explorer.iam.gserviceaccount.com --role=roles/storage.objectAdmin --quiet
+gcloud iam service-accounts add-iam-policy-binding h3-build@hexamap-explorer.iam.gserviceaccount.com --member=serviceAccount:service-62381780549@gcp-sa-cloudbuild.iam.gserviceaccount.com --role=roles/iam.serviceAccountUser --quiet
+```
+
+The runtime account gets **no roles at all**. The build account gets exactly the list above: enough to
+push an image, deploy, write logs and act as the runtime account, and nothing else.
+
+Then, in order:
+
+1. Point the Cloud Run service at `h3-app-run`.
+2. Connect the repository in the console (gotcha 4), then create the trigger. If creating it through
+the API fails, use the console (gotcha 7).
+3. Set the trigger's service account to the `h3-build` resource name (gotcha 8).
+4. Strip every binding from the default Compute account, including `roles/editor` (gotcha 10).
 
 The bucket is anonymously readable because `docker build` inside Cloud Build downloads the database
 over plain HTTPS with no credentials. The underlying Kontur Population dataset is already public, so
@@ -181,7 +210,10 @@ Each of these cost a failed attempt. They are recorded so they cost nothing twic
 | 4 | GitHub **authorize** is not **install** | The console offers to authorize and then reports "The GitHub App is not installed on any of your repositories" | Install at https://github.com/apps/google-cloud-build/installations/new for this repo |
 | 5 | No docker or gcloud on this workstation | `deploy.sh` cannot build here | Cloud CLI is a portable zip at `C:\Users\bob\Pi\tools\gcloud\google-cloud-sdk`; build through Cloud Build |
 | 6 | `build_database.py --upload` needs `gcloud` on PATH | `shutil.which` finds `gcloud.cmd` but `subprocess` cannot launch the bare name | Resolved in code with `shutil.which`, but gcloud still must be on PATH to run it |
-| 7 | Trigger creation through the API is rejected | `create`, `patch` and `update` all return `INVALID_ARGUMENT` for this project, even with a clean payload | Create and edit the trigger in the console. Everything else is scriptable |
+| 7 | Trigger writes are rejected while the trigger holds an invalid value | `create`, `patch` and `update` all returned `INVALID_ARGUMENT` while the file filter was stored as one wrong glob. Once a valid trigger existed, `PATCH` succeeded. | If creation through the API fails, create it in the console; edits work afterwards |
+| 8 | `--service-account` takes a **resource name** | A bare email fails with `Failed to parse resource name` | Use `projects/PROJECT/serviceAccounts/NAME@PROJECT.iam.gserviceaccount.com` |
+| 9 | A custom build account cannot read the default logs bucket | `invalid bucket 62381780549.cloudbuild-logs.googleusercontent.com; service account ... does not have access`. The bucket is Google-owned and its IAM rejects us. | `logsBucket` points at a project-owned bucket where that account has object access |
+| 10 | The default build account is now powerless | `gcloud builds submit` without `--service-account` fails after #8 | Always pass the `h3-build` resource name |
 
 ## Decisions log
 
@@ -195,6 +227,10 @@ Each of these cost a failed attempt. They are recorded so they cost nothing twic
 | 2026-12-07 | `E2_STANDARD_2` build machine | Only machine type inside the 2,500 free minutes; the build is network-bound | #6 |
 | 2026-12-07 | Bucket object anonymously readable | The image build downloads it with no credentials; the data is already public | #5, #6 |
 | 2026-12-07 | Runtime identity `h3-app-run` with no IAM roles | A compromised container would otherwise hold `roles/editor` over the whole project | #8 |
+| 2026-12-07 | Dedicated build account `h3-build`, roles kept project-level | Removes the build path from the default account; resource-scoped bindings would be tighter and are deferred | #8 |
+| 2026-12-07 | Default Compute account keeps existing, loses every binding | Reversible in seconds, and a future VM cannot inherit rights through it | #8 |
+| 2026-12-07 | `roles/editor` removed with the rest | Never granted deliberately, and the broadest binding in the project | #8 |
+| 2026-12-07 | Build logs go to `gs://hexamap-explorer_cloudbuild` | A custom build account cannot be granted access to the Google-owned default logs bucket | #8 |
 
 ## Verification
 
