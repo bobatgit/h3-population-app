@@ -1,0 +1,95 @@
+name: "FEATURE: does not exist yet"
+description: A capability the product does not have. Filing is cheap and loose; work does not start until the grilling record is agreed.
+title: "[FEATURE] "
+labels: ["kind:feature", "needs-grilling"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **FEATURE** = something that does not exist yet.
+
+        This form is deliberately light. A feature needs disambiguation before it needs
+        detail, so only the need and the desired outcome are mandatory.
+
+        **Gate:** this issue carries `needs-grilling` and cannot leave it until you and
+        the AI Lead Developer agree the open questions and record the decisions as a
+        comment. Record them with:
+
+        `python tools/issues.py grill <number> --body-file decisions.md`
+
+        That command posts the grilling record and removes the label in one step.
+
+  - type: textarea
+    id: need
+    attributes:
+      label: The need
+      description: The problem and who has it. Describe the problem, not your preferred solution.
+      placeholder: |
+        I cannot tell which regions gained or lost population between two Kontur releases,
+        so I cannot answer "where is growth happening" without exporting CSVs by hand.
+    validations:
+      required: true
+
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: What should be possible when this ships? One or two sentences, in user terms.
+      placeholder: I can compare two dataset snapshots on the map and see growth and decline per hexagon.
+    validations:
+      required: true
+
+  - type: input
+    id: who
+    attributes:
+      label: Who benefits
+      description: The role or audience. Optional, but it sharpens the grilling.
+      placeholder: Small internal team, demo audiences
+    validations:
+      required: false
+
+  - type: textarea
+    id: non_goals
+    attributes:
+      label: Explicitly out of scope
+      description: What this feature is NOT. The fastest way to keep scope honest later.
+      placeholder: Not a time-series chart, not per-country aggregates, not a new resolution.
+    validations:
+      required: false
+
+  - type: textarea
+    id: open_questions
+    attributes:
+      label: Open questions for grilling
+      description: What must be decided before implementation. Leave blank if unknown - finding them is part of the grilling.
+      placeholder: |
+        - Which two snapshots do we compare?
+        - Does growth colour live on the same density scale or a separate one?
+        - Does this need a new API endpoint or can it be computed client-side?
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Likely area
+      description: Best guess. Can be corrected during grilling.
+      options:
+        - backend
+        - frontend
+        - data
+        - design
+        - deploy
+        - docs
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before submitting
+      options:
+        - label: I understand no implementation starts until the grilling record is posted in this issue.
+          required: true
+        - label: I searched existing issues and this capability is not already tracked.
+          required: true

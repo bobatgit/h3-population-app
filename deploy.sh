@@ -18,6 +18,7 @@ IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/${SERVICE_NAME}"
 if [ -z "$PROJECT_ID" ]; then
   echo "Usage: ./deploy.sh PROJECT_ID [REGION]"
   echo "  or set GOOGLE_CLOUD_PROJECT environment variable"
+  echo "  or copy deploy.config.example to deploy.config and fill it in"
   exit 1
 fi
 

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Design system (read before any visual change)
+    url: https://github.com/bobatgit/h3-population-app/blob/master/DESIGN.md
+    about: Colour, typography, spacing and component rules are defined there. Deviating needs Product Owner approval.
+  - name: Known open work
+    url: https://github.com/bobatgit/h3-population-app/blob/master/TODOS.md
+    about: Check this before filing. Some items are deliberate and already tracked.

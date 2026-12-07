@@ -2,3 +2,5 @@ flask>=2.0.0
 flask-cors>=3.0.0
 h3>=4.0.0
 gunicorn>=21.0.0
+# build_database.py imports tqdm for progress bars
+tqdm>=4.66.0

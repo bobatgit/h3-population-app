@@ -1,0 +1,75 @@
+{
+  "_comment": "Single source of truth for labels. Apply with: python tools/issues.py labels sync",
+  "labels": [
+    {
+      "name": "kind:bug",
+      "color": "d73a4a",
+      "description": "Something does not work at all, or breaks when being used."
+    },
+    {
+      "name": "kind:defect",
+      "color": "d97706",
+      "description": "Works, but not as intended by the needs, specification or criteria."
+    },
+    {
+      "name": "kind:feature",
+      "color": "0d9488",
+      "description": "Something that does not exist yet."
+    },
+    {
+      "name": "needs-grilling",
+      "color": "6f42c1",
+      "description": "Feature is not ready for work. Grilling with the Product Owner must be recorded in the issue first."
+    },
+    {
+      "name": "area:backend",
+      "color": "1d76db",
+      "description": "Flask API, SQLite queries, streaming endpoints (server.py)."
+    },
+    {
+      "name": "area:frontend",
+      "color": "0052cc",
+      "description": "Map, Leaflet layers, sidebar, popups, stats, URL state (static/index.html)."
+    },
+    {
+      "name": "area:data",
+      "color": "006b75",
+      "description": "Kontur dataset import, hex_population.db contents, population values."
+    },
+    {
+      "name": "area:design",
+      "color": "8b5cf6",
+      "description": "DESIGN.md compliance: colour, type, spacing, component patterns."
+    },
+    {
+      "name": "area:deploy",
+      "color": "24292e",
+      "description": "Dockerfile, deploy.sh, Cloud Run configuration."
+    },
+    {
+      "name": "area:docs",
+      "color": "6a737d",
+      "description": "README, DESIGN.md, TODOS.md, AGENTS.md."
+    },
+    {
+      "name": "sev:S1",
+      "color": "b60205",
+      "description": "App unusable or crashes. Fix first."
+    },
+    {
+      "name": "sev:S2",
+      "color": "d93f0b",
+      "description": "Major function broken, no workaround."
+    },
+    {
+      "name": "sev:S3",
+      "color": "fbca04",
+      "description": "Degraded behaviour, a workaround exists."
+    },
+    {
+      "name": "sev:S4",
+      "color": "6a737d",
+      "description": "Cosmetic or edge case."
+    }
+  ]
+}

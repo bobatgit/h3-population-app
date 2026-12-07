@@ -1,0 +1,4 @@
+# Template for local deployment settings.
+# Copy to deploy.config (gitignored) and edit for your own project.
+GCP_PROJECT_ID=hexamap-explorer
+GCP_REGION=europe-west1

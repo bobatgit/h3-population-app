@@ -9,11 +9,21 @@ Deployed on Cloud Run: `hexamap-explorer` (europe-west1).
 ## Quick Start
 
 ```bash
-pip install flask flask-cors h3
+python -m venv .venv
+
+# Windows
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe server.py
+
+# macOS / Linux
+source .venv/bin/activate && pip install -r requirements.txt
 python server.py
 ```
 
 Open http://localhost:5000.
+
+Local installs only - never install into the system interpreter. The server exits
+immediately if `hex_population.db` is missing; build it first (see **Rebuilding the Database**).
 
 ## Features
 
@@ -45,6 +55,31 @@ Colours are keyed to **density (pop/km²)** — zoom-invariant across R4 and R6.
 | d6 | 5,000 – 9,999 | `#982010` |
 | d7 | ≥ 10,000 | `#8b1a1a` |
 
+## Issue Tracking
+
+Every unit of work starts as a GitHub issue. Three kinds, and nothing else:
+
+| Kind | Meaning | Form |
+|------|---------|------|
+| **BUG** | Something does not work at all, or breaks when being used. | Strict - every field required |
+| **DEFECT** | Works, but not as intended by the needs, specification or criteria. | Strict - must cite the intended behaviour |
+| **FEATURE** | Something that does not exist yet. | Light - need and outcome, then grilling |
+
+File through the GitHub forms in `.github/ISSUE_TEMPLATE/`, or from the terminal:
+
+```bash
+python tools/issues.py create --kind bug --title "R6 map stays blank" --severity S2 --area frontend --body-file report.md
+python tools/issues.py list --kind bug
+python tools/issues.py grill 15 --body-file decisions.md
+```
+
+Write commands need `GITHUB_TOKEN` (or `GH_TOKEN`) with `repo` scope. The token is read from `GITHUB_TOKEN`/`GH_TOKEN`, or from a gitignored `.env` file. It is never committed. Use `--dry-run` to preview the payload without a token.
+
+Labels: `kind:*`, `area:*`, `sev:S1`-`sev:S4`, and `needs-grilling`. Create them once with `python tools/issues.py labels sync`.
+
+A FEATURE keeps `needs-grilling` until the decisions are recorded as a comment on the issue. The full protocol is in `AGENTS.md`.
+
+
 ## Files
 
 | File | Description |
@@ -57,6 +92,10 @@ Colours are keyed to **density (pop/km²)** — zoom-invariant across R4 and R6.
 | `Dockerfile` | Container build for Cloud Run — gunicorn gthread workers (2×4 threads) |
 | `deploy.sh` | Cloud Run deployment script |
 | `DESIGN.md` | Design system — colours, typography, spacing, component patterns |
+| `.github/ISSUE_TEMPLATE/` | Issue forms for BUG, DEFECT and FEATURE |
+| `.github/labels.json` | Label taxonomy - source of truth for `issues.py labels sync` |
+| `tools/issues.py` | Issue tracking CLI - create, list, grill, triage, close |
+| `AGENTS.md` | Working agreement - issues first, traceability, definition of done |
 
 ## API
 

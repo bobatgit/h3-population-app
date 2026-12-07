@@ -1,21 +1,75 @@
+# ---------------------------------------------------------------------------
 # Python
+# ---------------------------------------------------------------------------
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
+*.egg-info/
 .venv/
 venv/
-*.egg-info/
 
-# Database (large binary)
+# Test / lint / type-check caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Packaging output
+build/
+dist/
+
+# ---------------------------------------------------------------------------
+# Data (large binaries — never commit)
+# ---------------------------------------------------------------------------
 hex_population.db
+*.sqlite3
+# SQLite sidecar files created during writes
+*.db-journal
+*.db-wal
+*.db-shm
 
-# Claude / gstack (solo dev tooling, not for teammates)
+# Kontur source GeoPackages (multi-GB). build_database.py writes these to the
+# repo root, so a plain `git add .` would otherwise try to stage them.
+kontur_population_*.gpkg
+kontur_population_*.gpkg.gz
+
+# ---------------------------------------------------------------------------
+# Secrets & environment
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+# Local deployment config (copy deploy.config.example -> deploy.config)
+deploy.config
+
+# ---------------------------------------------------------------------------
+# Local tooling / agent harness state (personal, not for teammates)
+# ---------------------------------------------------------------------------
+.pi/
 .claude/
+.gstack/
+
+# ---------------------------------------------------------------------------
+# Node (only if a JS toolchain is added later)
+# ---------------------------------------------------------------------------
 node_modules/
 
-# OS
+# ---------------------------------------------------------------------------
+# Notebooks
+# ---------------------------------------------------------------------------
+.ipynb_checkpoints/
+
+# ---------------------------------------------------------------------------
+# Editors
+# ---------------------------------------------------------------------------
+.vscode/
+.idea/
+*.code-workspace
+
+# ---------------------------------------------------------------------------
+# OS / logs
+# ---------------------------------------------------------------------------
 .DS_Store
 Thumbs.db
-.gstack/
-.ipynb_checkpoints/
-*.code-workspace
+*.log

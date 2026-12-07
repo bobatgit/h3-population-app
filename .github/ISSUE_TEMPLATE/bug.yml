@@ -1,0 +1,117 @@
+name: "BUG: does not work or breaks"
+description: Something does not work at all, or breaks while being used. Strict form - every field is required.
+title: "[BUG] "
+labels: ["kind:bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **BUG** = something does not work at all, or breaks while being used.
+
+        If it *works* but not the way it should, close this and file a **DEFECT** instead.
+        If it does not exist at all, file a **FEATURE**.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What is broken
+      description: One or two sentences. Name the broken function, not the symptom.
+      placeholder: Selecting R6 leaves the map blank and no tiles ever render.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      description: S1 = unusable or crashes. S2 = major function broken, no workaround. S3 = degraded, workaround exists. S4 = cosmetic.
+      options:
+        - S1 - app unusable or crashes
+        - S2 - major function broken, no workaround
+        - S3 - degraded, workaround exists
+        - S4 - cosmetic or edge case
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - backend
+        - frontend
+        - data
+        - design
+        - deploy
+        - docs
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Where it happens. Local venv or deployed, plus browser and version.
+      placeholder: Local (.venv/Scripts/python.exe server.py) and deployed; Chrome 141
+    validations:
+      required: true
+
+  - type: input
+    id: context
+    attributes:
+      label: Resolution, zoom and active bands
+      description: The map state when it breaks.
+      placeholder: R6, zoom 9, bands d4-d7 active
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered, starting from a fresh page load. Must fail every time.
+      placeholder: |
+        1. Open http://localhost:5000
+        2. Wait for the R4 preload indicator to disappear
+        3. Click the R6 button
+        4. Pan one screen east
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      placeholder: R6 tiles stream in and the map redraws within a few seconds.
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: Include the exact error text, console output or HTTP status. "It is broken" is not a report.
+      placeholder: 'Map stays blank. Console shows "TypeError: polygonToCells is not a function".'
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs, screenshots or recording
+      description: Paste terminal or console output, or drag in an image.
+      render: shell
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before submitting
+      options:
+        - label: I reproduced this at least twice, starting from a fresh page load.
+          required: true
+        - label: I searched open and closed issues and this is not a duplicate.
+          required: true
+        - label: I have not attempted a fix yet - this is the record of the problem.
+          required: true

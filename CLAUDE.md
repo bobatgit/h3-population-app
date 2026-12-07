@@ -24,3 +24,10 @@ Key rules at a glance:
 - Tier heat scale (`#f0c080` / `#d06020` / `#8b1a1a`) is correct and must not be changed
 - Region colors follow `REGION_COLORS` palette in DESIGN.md
 - In QA mode, flag any code that doesn't match DESIGN.md
+
+## Working agreement
+
+Every unit of work starts as a GitHub issue - BUG, DEFECT or FEATURE. Read `AGENTS.md` before starting any task.
+
+Use local installs only: `.venv/Scripts/python.exe`. Never install packages into the system interpreter.
+

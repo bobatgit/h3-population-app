@@ -11,5 +11,22 @@ VSCworkspace*.code-workspace
 *.csv
 *.parquet
 *.gpkg
+*.gpkg.gz
 *.geojson
 *.json
+
+# Local-only state — never part of an image build context
+.venv/
+venv/
+.pi/
+.claude/
+.gstack/
+node_modules/
+.env
+.env.*
+*.log
+
+# SQLite sidecars (the main .db IS copied into the image — do not add it here)
+*.db-journal
+*.db-wal
+*.db-shm

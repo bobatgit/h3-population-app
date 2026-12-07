@@ -1,0 +1,118 @@
+name: "DEFECT: works, but not as intended"
+description: The behaviour works, but differs from what the needs, specification or design say it should be. Strict form - every field is required.
+title: "[DEFECT] "
+labels: ["kind:defect"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **DEFECT** = something does not work as *intended*, given the user needs, the
+        specifications, or other criteria that define what it should be doing.
+
+        If it does not work at all, file a **BUG** instead.
+        The defining field is *Intended behaviour*: a defect is only a defect relative
+        to a stated intention, so cite where that intention lives.
+
+  - type: textarea
+    id: observed
+    attributes:
+      label: What happens now
+      description: Describe the actual behaviour, measured or observed. No interpretation yet.
+      placeholder: At R4, France renders in the d3 band. At R6 the same area renders d4.
+    validations:
+      required: true
+
+  - type: textarea
+    id: intended
+    attributes:
+      label: What is intended
+      description: The behaviour the product is supposed to have. Quote the source if you can.
+      placeholder: Density colour must be zoom-invariant, so the same geography keeps the same band at R4 and R6.
+    validations:
+      required: true
+
+  - type: input
+    id: intent_source
+    attributes:
+      label: Where is "intended" defined
+      description: The need, spec, design rule or criterion this violates. A defect without a source is an opinion.
+      placeholder: DESIGN.md - Density Heat Scale; README - "zoom-invariant across R4/R6"
+    validations:
+      required: true
+
+  - type: textarea
+    id: deviation
+    attributes:
+      label: How it deviates
+      description: State the gap in one sentence.
+      placeholder: R6 density is computed from a different cell area constant than R4.
+    validations:
+      required: true
+
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact
+      description: Who sees the wrong result, and how wrong is it? A wrong number is worse than a wrong colour.
+      placeholder: Every user comparing a region across resolutions gets a misleading density reading.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      description: S1 = unusable. S2 = major function wrong, no workaround. S3 = degraded, workaround exists. S4 = cosmetic.
+      options:
+        - S1 - app unusable or crashes
+        - S2 - major function broken, no workaround
+        - S3 - degraded, workaround exists
+        - S4 - cosmetic or edge case
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - backend
+        - frontend
+        - data
+        - design
+        - deploy
+        - docs
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: How we will know it is fixed. Testable statements, not a solution.
+      placeholder: |
+        - A given hexagon reports the same band at R4 and R6.
+        - The band thresholds in server.py and static/index.html are identical.
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Screenshots, query output, or the file and line where the intention is violated.
+      render: shell
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before submitting
+      options:
+        - label: This is a deviation from stated intent, not a hard failure (that would be a BUG).
+          required: true
+        - label: I cited where the intended behaviour is defined.
+          required: true
+        - label: I searched open and closed issues and this is not a duplicate.
+          required: true
