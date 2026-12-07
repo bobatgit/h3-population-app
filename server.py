@@ -68,7 +68,13 @@ def index():
 
 @app.route('/api/stats')
 def get_stats():
-    """Get database statistics"""
+    """Get database statistics
+
+    Population figures are reported on one basis: the resolution whose total is
+    the largest, ties going to the finer grid. Each resolution partitions the
+    same population, so summing across them reports every person once per
+    resolution. See issue #7.
+    """
     conn = get_db()
     try:
         c = conn.cursor()
@@ -79,17 +85,28 @@ def get_stats():
         c.execute("SELECT COUNT(*) FROM hexagons WHERE population > 0")
         populated = c.fetchone()[0]
 
-        c.execute("SELECT MAX(population) FROM hexagons")
-        max_pop = c.fetchone()[0]
+        c.execute(
+            "SELECT resolution, COUNT(*), SUM(population), MAX(population) "
+            "FROM hexagons GROUP BY resolution"
+        )
+        rows = c.fetchall()
+        by_resolution = {row[0]: row[1] for row in rows}
+        population_by_resolution = {row[0]: row[2] or 0 for row in rows}
 
-        c.execute("SELECT MIN(population) FROM hexagons WHERE population > 0")
-        min_pop = c.fetchone()[0] or 0
-
-        c.execute("SELECT SUM(population) FROM hexagons")
-        total_pop = c.fetchone()[0]
-
-        c.execute("SELECT resolution, COUNT(*) FROM hexagons GROUP BY resolution ORDER BY resolution")
-        by_resolution = {row[0]: row[1] for row in c.fetchall()}
+        if rows:
+            basis = max(rows, key=lambda row: (row[2] or 0, row[0]))
+            basis_resolution = basis[0]
+            max_pop = basis[3] or 0
+            c.execute(
+                "SELECT MIN(population) FROM hexagons "
+                "WHERE population > 0 AND resolution = ?",
+                (basis_resolution,),
+            )
+            min_pop = c.fetchone()[0] or 0
+        else:
+            basis_resolution = None
+            max_pop = 0
+            min_pop = 0
     finally:
         conn.close()
 
@@ -98,7 +115,9 @@ def get_stats():
         'populated_hexagons': populated,
         'max_population': max_pop,
         'min_population': min_pop,
-        'total_population': total_pop,
+        'total_population': population_by_resolution.get(basis_resolution, 0),
+        'population_by_resolution': population_by_resolution,
+        'reporting_resolution': basis_resolution,
         'by_resolution': by_resolution,
         'available_resolutions': sorted(by_resolution.keys()),
     })

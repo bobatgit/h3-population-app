@@ -140,6 +140,8 @@ Returns: `count`, `total_population`, `total_area_km2`, `avg_density`, `tier_cou
 
 Database-level summary: total hexagons, populated count, max/min/total population, counts by resolution. No parameters.
 
+Population figures are reported on one basis, so the same people are never counted twice. The basis is the resolution with the largest total, ties going to the finer grid. `reporting_resolution` names it, `population_by_resolution` gives each resolution's own total, and `max_population` and `min_population` are the extremes within that basis. `total_hexagons`, `populated_hexagons` and `by_resolution` are counts of rows, so they span every resolution present.
+
 ## Rebuilding the Database
 
 ```bash
