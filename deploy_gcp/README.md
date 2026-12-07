@@ -119,21 +119,30 @@ gcloud run services update-traffic h3-population-app --region=europe-west1 --to-
 On 2026-12-07 the previous good revision was `h3-population-app-00011-mwv`. Revision names change on every
 deploy, so list them rather than trusting this line.
 
-**Redeploy an earlier SHA tag.** Skips the build, so it does not need docker:
+**Redeploy an earlier SHA tag.** Rebuilds nothing; it deploys an image that already exists:
 
 ```bash
-deploy_gcp/deploy.sh --rollback f357ef0617a6
+gcloud run deploy h3-population-app \
+  --image=europe-west1-docker.pkg.dev/hexamap-explorer/cloud-run-source-deploy/h3-population-app:f357ef0617a6 \
+  --region=europe-west1 \
+  --quiet
 ```
+
+Omitted flags keep their current values, including the runtime identity. Keep this command in step with
+`cloudbuild.yaml` if the runtime flags change there.
 
 ## Manual deploy
 
-Useful when the trigger is broken or a deploy must happen without a push.
+Useful when the trigger is broken or a deploy must happen without a push. There is no local docker
+build path: the image is always built by Cloud Build.
 
-From this workstation, docker is not installed, so build through Cloud Build instead:
+From this workstation, put the Cloud CLI on `PATH` for the session:
 
 ```bat
 set PATH=%PATH%;C:\Users\bob\Pi\tools\gcloud\google-cloud-sdk\bin
 ```
+
+Then, here or in Cloud Shell:
 
 ```bash
 gcloud builds submit --config deploy_gcp/cloudbuild.yaml \
@@ -141,14 +150,8 @@ gcloud builds submit --config deploy_gcp/cloudbuild.yaml \
   --service-account=projects/hexamap-explorer/serviceAccounts/h3-build@hexamap-explorer.iam.gserviceaccount.com .
 ```
 
-Pass `SHORT_SHA` by hand here: Cloud Build fills it in automatically only for trigger builds.
-
-From Cloud Shell, docker and gcloud are preinstalled:
-
-```bash
-cp deploy_gcp/deploy.config.example deploy_gcp/deploy.config
-deploy_gcp/deploy.sh --issue 12
-```
+Pass `SHORT_SHA` by hand: Cloud Build fills it in automatically only for trigger builds. Cloud Shell
+has gcloud preinstalled and authenticated, so it needs no PATH step.
 
 The script refuses a dirty tree, deploys, polls `/` until 200, checks `total_hexagons` on
 `/api/stats`, and prints the exact `issues.py close` command with that output in it.
@@ -206,9 +209,9 @@ Each of these cost a failed attempt. They are recorded so they cost nothing twic
 |---|---|---|---|
 | 1 | `includedFiles` must be **separate array entries** | The console accepts a comma-separated line and stores it as **one** glob, which matches nothing. The trigger then looks healthy and never fires. | Enter one pattern per entry. Verify with `gcloud builds triggers describe ... --format=value(includedFiles)` |
 | 2 | Build config machine type is an **enum** | `machineType: e2-standard-2` fails with `unknown value ... for enum BuildOptions.MachineType`. The lowercase spelling is the `--machine-type` CLI form. | Use `E2_STANDARD_2` in YAML, `e2-standard-2` on the CLI |
-| 3 | `startup-cpu-boost` is not implied | Redeploying without `--cpu-boost` silently resets it to false, slowing cold starts on a 584 MB image | Both `cloudbuild.yaml` and `deploy.sh` pass it explicitly |
+| 3 | `startup-cpu-boost` is not implied | Redeploying without `--cpu-boost` silently resets it to false, slowing cold starts on a 584 MB image | `cloudbuild.yaml` passes it explicitly |
 | 4 | GitHub **authorize** is not **install** | The console offers to authorize and then reports "The GitHub App is not installed on any of your repositories" | Install at https://github.com/apps/google-cloud-build/installations/new for this repo |
-| 5 | No docker or gcloud on this workstation | `deploy.sh` cannot build here | Cloud CLI is a portable zip at `C:\Users\bob\Pi\tools\gcloud\google-cloud-sdk`; build through Cloud Build |
+| 5 | No docker or gcloud on this workstation | No local image build is possible at all | Cloud CLI is a portable zip at `C:\Users\bob\Pi\tools\gcloud\google-cloud-sdk`; every build goes through Cloud Build |
 | 6 | `build_database.py --upload` needs `gcloud` on PATH | `shutil.which` finds `gcloud.cmd` but `subprocess` cannot launch the bare name | Resolved in code with `shutil.which`, but gcloud still must be on PATH to run it |
 | 7 | Trigger writes are rejected while the trigger holds an invalid value | `create`, `patch` and `update` all returned `INVALID_ARGUMENT` while the file filter was stored as one wrong glob. Once a valid trigger existed, `PATCH` succeeded. | If creation through the API fails, create it in the console; edits work afterwards |
 | 8 | `--service-account` takes a **resource name** | A bare email fails with `Failed to parse resource name` | Use `projects/PROJECT/serviceAccounts/NAME@PROJECT.iam.gserviceaccount.com` |
@@ -231,6 +234,7 @@ Each of these cost a failed attempt. They are recorded so they cost nothing twic
 | 2026-12-07 | Default Compute account keeps existing, loses every binding | Reversible in seconds, and a future VM cannot inherit rights through it | #8 |
 | 2026-12-07 | `roles/editor` removed with the rest | Never granted deliberately, and the broadest binding in the project | #8 |
 | 2026-12-07 | Build logs go to `gs://hexamap-explorer_cloudbuild` | A custom build account cannot be granted access to the Google-owned default logs bucket | #8 |
+| 2026-12-07 | No local docker build path; `deploy.sh` deleted | Cloud Build is the only builder, so a second build path only created drift. Manual deploys use `gcloud builds submit` | #9 |
 
 ## Verification
 

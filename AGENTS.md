@@ -110,7 +110,7 @@ An issue number in a commit that does not exist, or belongs to a closed unrelate
 A change to `server.py`, `requirements.txt`, `static/**` or `deploy_gcp/**` is not done until it runs in production.
 
 1. Commit and push to `master`. Cloud Build deploys automatically via `deploy_gcp/cloudbuild.yaml`.
-2. Or deploy by hand from Cloud Shell: `deploy_gcp/deploy.sh --issue 12`.
+2. Or deploy by hand with `gcloud builds submit` against `deploy_gcp/cloudbuild.yaml`, passing the `h3-build` service account. Cloud Build is the only builder; there is no local docker path.
 3. The script smoke-tests `/` and `/api/stats`, then prints an evidence line.
 4. Paste that output into `python tools/issues.py close`, then close the issue.
 

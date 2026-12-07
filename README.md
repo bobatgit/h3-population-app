@@ -91,7 +91,7 @@ A FEATURE keeps `needs-grilling` until the decisions are recorded as a comment o
 | `static/index.html` | Single-page frontend |
 | `static/vendor/` | Vendored Leaflet 1.9.4 + Leaflet.draw 1.0.4 + h3-js 4.1.0 (UMD) |
 | `build_database.py` | Rebuild the database from Kontur source data |
-| `deploy_gcp/` | Dockerfile, Cloud Build config, deploy script and runbook (`deploy_gcp/README.md`) |
+| `deploy_gcp/` | Dockerfile, Cloud Build config and runbook (`deploy_gcp/README.md`) |
 | `DESIGN.md` | Design system — colours, typography, spacing, component patterns |
 | `.github/ISSUE_TEMPLATE/` | Issue forms for BUG, DEFECT and FEATURE |
 | `.github/labels.json` | Label taxonomy - source of truth for `issues.py labels sync` |
