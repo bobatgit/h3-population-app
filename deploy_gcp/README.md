@@ -54,7 +54,7 @@ connected, create the trigger with:
 
 | Setting | Value |
 |---|---|
-| Event | Push to a branch, `^master$` |
+| Event | Push to a branch, branch name `master` (the trigger uses an anchored branch pattern) |
 | Configuration | Cloud Build configuration file |
 | Location | `deploy_gcp/cloudbuild.yaml` |
 | Included files filter | `server.py`, `requirements.txt`, `static/**`, `deploy_gcp/**` |
