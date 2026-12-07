@@ -4,12 +4,15 @@ Real-world population data — no synthetic generation.
 Supports R4 (~1770 km²/cell) and R6 (~36 km²/cell) resolutions.
 """
 
-import h3
-import sqlite3
-import os
+import argparse
 import gzip
+import os
 import shutil
+import sqlite3
+import subprocess
 import urllib.request
+
+import h3
 from tqdm import tqdm
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -218,10 +221,49 @@ def import_kontur(gpkg_path, out_conn, resolution):
 
 
 # ---------------------------------------------------------------------------
+# Publish to the deploy bucket
+# ---------------------------------------------------------------------------
+
+def upload_to_bucket(local_path, bucket, object_name):
+    """Copy the finished database to gs://bucket/object with gcloud."""
+    if shutil.which("gcloud") is None:
+        raise SystemExit(
+            "gcloud not found. Upload from a machine that has gcloud, "
+            "for example Cloud Shell."
+        )
+    destination = f"gs://{bucket}/{object_name}"
+    print(f"Uploading to {destination} ...")
+    subprocess.run(["gcloud", "storage", "cp", str(local_path), destination], check=True)
+    print("  Upload complete.\n")
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Build hex_population.db from the Kontur Population dataset.",
+    )
+    parser.add_argument(
+        "--upload",
+        action="store_true",
+        help="Copy the finished database to the deploy bucket.",
+    )
+    parser.add_argument(
+        "--bucket",
+        default=os.environ.get("DB_BUCKET", ""),
+        help="Bucket for --upload (default: the DB_BUCKET environment variable).",
+    )
+    parser.add_argument(
+        "--object",
+        default=os.environ.get("DB_OBJECT", "hex_population.db"),
+        help="Object name inside the bucket (default: hex_population.db).",
+    )
+    args = parser.parse_args(argv)
+    if args.upload and not args.bucket:
+        parser.error("--upload needs --bucket or a DB_BUCKET environment variable.")
+
     print(f"App directory:    {APP_DIR}")
     print(f"Output database:  {DB_PATH}")
     print()
@@ -249,6 +291,9 @@ def main():
 
     out_conn.close()
     print(f"\nDone. Database saved to: {DB_PATH}")
+
+    if args.upload:
+        upload_to_bucket(DB_PATH, args.bucket, args.object)
 
 
 if __name__ == "__main__":

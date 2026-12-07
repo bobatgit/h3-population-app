@@ -1,0 +1,4 @@
+# Shell scripts and the Dockerfile must keep LF endings on every platform.
+# A CRLF shell script fails in Cloud Shell with "\r: command not found".
+*.sh        text eol=lf
+Dockerfile  text eol=lf

@@ -105,6 +105,17 @@ The pull request body must contain `Fixes #12` so GitHub closes the issue on mer
 
 An issue number in a commit that does not exist, or belongs to a closed unrelated issue, is worse than no number. Check with `python tools/issues.py show 12`.
 
+## Deploying
+
+A change to `server.py`, `requirements.txt`, `static/**` or `deploy_gcp/**` is not done until it runs in production.
+
+1. Commit and push to `master`. Cloud Build deploys automatically via `deploy_gcp/cloudbuild.yaml`.
+2. Or deploy by hand from Cloud Shell: `deploy_gcp/deploy.sh --issue 12`.
+3. The script smoke-tests `/` and `/api/stats`, then prints an evidence line.
+4. Paste that output into `python tools/issues.py close`, then close the issue.
+
+Documentation-only changes do not need a deploy. Never close a shipped-code issue on the strength of a local test alone. The runbook, including rollback and one-time setup, is `deploy_gcp/README.md`.
+
 ## Definition of done
 
 | Kind | Done means |

@@ -4,7 +4,9 @@ Interactive web app for exploring global population density using Uber's H3 hexa
 
 Source for the Kontur dataset can be found here: https://www.kontur.io/datasets/population-dataset/
 
-Deployed on Cloud Run: `hexamap-explorer` (europe-west1).
+Deployed on Cloud Run: service `h3-population-app` in project `hexamap-explorer` (europe-west1).
+
+Public URL: https://h3-population-app-62381780549.europe-west1.run.app/
 
 ## Quick Start
 
@@ -89,8 +91,7 @@ A FEATURE keeps `needs-grilling` until the decisions are recorded as a comment o
 | `static/index.html` | Single-page frontend |
 | `static/vendor/` | Vendored Leaflet 1.9.4 + Leaflet.draw 1.0.4 + h3-js 4.1.0 (UMD) |
 | `build_database.py` | Rebuild the database from Kontur source data |
-| `Dockerfile` | Container build for Cloud Run — gunicorn gthread workers (2×4 threads) |
-| `deploy.sh` | Cloud Run deployment script |
+| `deploy_gcp/` | Dockerfile, Cloud Build config, deploy script and runbook (`deploy_gcp/README.md`) |
 | `DESIGN.md` | Design system — colours, typography, spacing, component patterns |
 | `.github/ISSUE_TEMPLATE/` | Issue forms for BUG, DEFECT and FEATURE |
 | `.github/labels.json` | Label taxonomy - source of truth for `issues.py labels sync` |
@@ -146,6 +147,20 @@ python build_database.py
 ```
 
 Downloads and imports R4 + R6 Kontur datasets into `hex_population.db`.
+
+Publish the result to the bucket that deploys read from:
+
+```bash
+python build_database.py --upload --bucket h3-population-app-data
+```
+
+## Deployment
+
+Live at https://h3-population-app-62381780549.europe-west1.run.app/ .
+
+A push to `master` builds and deploys automatically through Cloud Build, filtered to the paths that affect the running service (`server.py`, `requirements.txt`, `static/**`, `deploy_gcp/**`). The database is downloaded from a GCS bucket during the image build, so it never enters git.
+
+Shipped-code changes are deployed and verified on the public URL before their issue is closed. Manual deploy, rollback and the one-time GCP setup are in `deploy_gcp/README.md`.
 
 ## Data Source
 

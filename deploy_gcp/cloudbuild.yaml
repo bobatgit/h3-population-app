@@ -1,0 +1,65 @@
+# Cloud Build: build, push and deploy on a push to master.
+#
+# One-time setup and the trigger settings are documented in deploy_gcp/README.md.
+# The trigger must point at this file and filter on: server.py, requirements.txt,
+# static/**, deploy_gcp/**.
+#
+# Change the four values below for a different project, region or bucket.
+
+substitutions:
+  _REGION: europe-west1
+  _SERVICE: h3-population-app
+  _ARTIFACT_REPO: cloud-run-source-deploy
+  _DB_URL: https://storage.googleapis.com/h3-population-app-data/hex_population.db
+
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --build-arg
+      - DB_URL=${_DB_URL}
+      - -f
+      - deploy_gcp/Dockerfile
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPO}/${_SERVICE}:$SHORT_SHA
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPO}/${_SERVICE}:latest
+      - .
+
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - --all-tags
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPO}/${_SERVICE}
+
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPO}/${_SERVICE}:$SHORT_SHA
+      - --region=${_REGION}
+      - --platform=managed
+      - --allow-unauthenticated
+      - --port=8080
+      - --timeout=300s
+      - --min-instances=0
+      - --max-instances=1
+      - --memory=1Gi
+      - --cpu=1
+      - --quiet
+
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPO}/${_SERVICE}:$SHORT_SHA
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPO}/${_SERVICE}:latest
+
+# The database download dominates build time.
+options:
+  machineType: E2_HIGHCPU_8
+  diskSizeGb: 100
+
+timeout: 3600s
