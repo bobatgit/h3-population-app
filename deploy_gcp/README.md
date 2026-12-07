@@ -1,20 +1,28 @@
 # Deploying to Cloud Run
 
 Everything needed to build, deploy, verify and roll back the service lives in this folder.
-Nothing deploy-related belongs at the repository root except `.dockerignore`, which Docker only
-reads from the build-context root.
+Nothing deploy-related belongs at the repository root except `.dockerignore`, because Docker only
+reads that file from the build-context root.
 
 ## The service
 
 | Fact | Value |
 |---|---|
-| Public URL | https://h3-population-app-62381780549.europe-west1.run.app/ |
-| GCP project | `hexamap-explorer` |
+| Public URL (canonical) | https://h3-population-app-5ppym6jidq-ew.a.run.app/ |
+| Public URL (alternate) | https://h3-population-app-62381780549.europe-west1.run.app/ |
+| GCP project | `hexamap-explorer` (number 62381780549) |
 | Region | `europe-west1` |
 | Service | `h3-population-app` |
 | Image | `europe-west1-docker.pkg.dev/hexamap-explorer/cloud-run-source-deploy/h3-population-app` |
-| Runtime | 1 vCPU, 1 GiB memory, 0 to 1 instances, 300 s timeout |
-| Health check | `GET /` returns 200, `GET /api/stats` returns non-zero `total_hexagons` |
+| Tags per build | git short SHA and `latest` |
+| Runtime | 1 vCPU, 1 GiB, 0 to 1 instances, 300 s request timeout, CPU boost on, concurrency 80 |
+| Build service account | `62381780549-compute@developer.gserviceaccount.com` |
+| Database bucket | `gs://h3-population-app-data`, `europe-west1`, uniform access, anonymous read |
+| Health check | `GET /` returns 200 and `GET /api/stats` returns non-zero `total_hexagons` |
+
+Current state as of 2026-12-07: revision `h3-population-app-00012-dqf` serves 100% of traffic from
+tag `f357ef0617a6` (digest `sha256:909bf71085a75eb16b5532ddc4dbd6062714172ea09a18b044871c93da93cc83`).
+Rollback baseline before that was `h3-population-app-00011-mwv`.
 
 ## Order of operations
 
@@ -22,124 +30,27 @@ reads from the build-context root.
 
 1. Implement and test locally.
 2. Commit and push to `master`.
-3. The push triggers Cloud Build, which builds, pushes and deploys.
+3. Build and deploy, automatically or by hand.
 4. Verify the public URL.
 5. Close the issue, pasting the verification output as evidence.
 
-Deploying on issue close was considered and rejected: it declares code verified before it has
-ever run in production.
+Deploying on issue close was considered and rejected: it declares code verified before it has ever
+run in production.
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `Dockerfile` | Image build. Fetches the database from GCS at build time. |
-| `cloudbuild.yaml` | Automatic build and deploy on push to master. |
+| `Dockerfile` | Image build. Downloads the database from the bucket at build time. |
+| `cloudbuild.yaml` | Build, push and deploy. Used by the trigger and by manual submits. |
 | `deploy.sh` | Manual build, deploy, smoke test and evidence output. Also does rollback. |
 | `deploy.config.example` | Template for `deploy.config`. |
 | `deploy.config` | Local values. Gitignored — never commit it. |
 
 ## Automatic deploys
 
-A push to `master` that touches `server.py`, `requirements.txt`, `static/**` or `deploy_gcp/**`
-runs `cloudbuild.yaml`. A docs-only push does not rebuild the image.
-
-The image is tagged twice: with the git short SHA, which is the rollback target, and `latest`,
-which is a convenience only.
-
-## Manual deploys
-
-Use Cloud Shell. It has `docker` and `gcloud` preinstalled and is already authenticated, so
-nothing has to be installed on a workstation.
-
-```bash
-gcloud config set project hexamap-explorer
-git clone https://github.com/bobatgit/h3-population-app
-cd h3-population-app
-cp deploy_gcp/deploy.config.example deploy_gcp/deploy.config   # once
-deploy_gcp/deploy.sh --issue 12
-```
-
-The script refuses to run on a dirty working tree, tags by SHA, deploys, polls `/` until it
-returns 200, checks `total_hexagons` on `/api/stats`, and prints the exact `issues.py close`
-command with real output in it. If either check fails, it exits non-zero and prints nothing
-you could mistake for success.
-
-## Rollback
-
-Every deploy is tagged with its commit, so rollback is a redeploy of the previous tag:
-
-```bash
-deploy_gcp/deploy.sh --rollback 528199e0a1b2
-```
-
-Find candidate tags with:
-
-```bash
-gcloud artifacts docker tags list europe-west1-docker.pkg.dev/hexamap-explorer/cloud-run-source-deploy/h3-population-app
-```
-
-## One-time setup
-
-Done once per project. Needs the GCP console or Cloud Shell, not a workstation.
-
-### 1. Bucket for the database
-
-The database is about 600 MB and is not in git, so the image pulls it at build time.
-
-```bash
-export PROJECT_ID=hexamap-explorer
-gcloud config set project "$PROJECT_ID"
-
-gcloud storage buckets create gs://h3-population-app-data \
-  --location=europe-west1 \
-  --uniform-bucket-level-access
-```
-
-### 2. Put the database in the bucket
-
-Build it first, then upload:
-
-```bash
-python build_database.py --upload --bucket h3-population-app-data
-```
-
-The bucket must allow anonymous read, because `docker build` inside Cloud Build downloads it
-over plain HTTPS with no credentials:
-
-```bash
-gcloud storage buckets add-iam-policy-binding gs://h3-population-app-data \
-  --member=allUsers \
-  --role=roles/storage.objectViewer
-```
-
-This exposes the population database to anyone with the URL. That is acceptable here: the
-underlying Kontur Population dataset is already public. If that is not acceptable, the
-alternative is a signed URL passed as `_DB_URL`, but signed URLs expire and would break an
-unattended trigger.
-
-### 3. Permissions for the Cloud Build service account
-
-```bash
-PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
-BUILD_SA="${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com"
-
-for role in roles/run.admin roles/iam.serviceAccountUser roles/artifactregistry.writer roles/logging.logWriter; do
-  gcloud projects add-iam-policy-binding "$PROJECT_ID" \
-    --member="serviceAccount:${BUILD_SA}" \
-    --role="$role" \
-    --quiet
-done
-```
-
-Check the Cloud Build settings page if builds fail with permission errors: some projects run
-builds as the Compute Engine default service account instead of this one.
-
-### 4. Trigger pointing at this folder
-
-Cloud Build → Triggers → Connect repository → GitHub → select `bobatgit/h3-population-app`.
-
-Then create a trigger with:
+**Not wired up yet.** Issue #6 tracks connecting the repository. Once the Cloud Build GitHub app is
+connected, create the trigger with:
 
 | Setting | Value |
 |---|---|
@@ -148,37 +59,154 @@ Then create a trigger with:
 | Location | `deploy_gcp/cloudbuild.yaml` |
 | Included files filter | `server.py`, `requirements.txt`, `static/**`, `deploy_gcp/**` |
 
-The substitutions in `cloudbuild.yaml` are already set for this project. Change them there, not
-in the console, so the two sources cannot drift.
+A docs-only push then does not rebuild a 600 MB image. Substitutions live in `cloudbuild.yaml`; change
+them there, not in the console, so the two cannot drift.
 
-### 5. First deploy
+## Manual deploys
 
-Push any commit that touches a filtered path, or run `deploy_gcp/deploy.sh` manually. Confirm
-`GET /api/stats` reports a non-zero `total_hexagons`.
+### From this workstation
+
+`docker` is not installed here, so `deploy.sh` is for Cloud Shell. The Cloud CLI is installed per-user
+with no installer and no PATH change:
+
+| Item | Location |
+|---|---|
+| gcloud | `C:\Users\bob\Pi\tools\gcloud\google-cloud-sdk\bin\gcloud.cmd` |
+| Credentials | `%APPDATA%\gcloud` |
+
+Put it on `PATH` for one shell session:
+
+```bat
+set PATH=%PATH%;C:\Users\bob\Pi\tools\gcloud\google-cloud-sdk\bin
+```
+
+Then build and deploy without a trigger:
+
+```bash
+gcloud builds submit --config deploy_gcp/cloudbuild.yaml --substitutions=SHORT_SHA=<git short sha> .
+```
+
+Pass `SHORT_SHA` by hand here: Cloud Build only fills it in automatically for repository-triggered
+builds. This is how the first deploy was verified on 2026-12-07.
+
+### From Cloud Shell
+
+Cloud Shell has `docker` and `gcloud` preinstalled and authenticated.
+
+```bash
+git clone https://github.com/bobatgit/h3-population-app
+cd h3-population-app
+cp deploy_gcp/deploy.config.example deploy_gcp/deploy.config
+deploy_gcp/deploy.sh --issue 12
+```
+
+The script refuses a dirty working tree, tags by SHA, deploys, polls `/` until it returns 200, checks
+`total_hexagons` on `/api/stats`, and prints the exact `issues.py close` command with real output in
+it. If either check fails it exits non-zero and prints nothing that could be mistaken for success.
+
+## Rollback
+
+Two levels, cheapest first.
+
+**Point traffic at the previous revision.** No build, no push, seconds to apply:
+
+```bash
+gcloud run services update-traffic h3-population-app \
+  --region=europe-west1 \
+  --to-revisions=h3-population-app-00011-mwv=100
+```
+
+List revisions with `gcloud run revisions list --service=h3-population-app --region=europe-west1`.
+
+**Redeploy an earlier SHA tag.** Needs `docker` unless you use `--rollback`, which skips the build:
+
+```bash
+deploy_gcp/deploy.sh --rollback f357ef0617a6
+```
+
+List available tags:
+
+```bash
+gcloud artifacts docker tags list europe-west1-docker.pkg.dev/hexamap-explorer/cloud-run-source-deploy/h3-population-app
+```
+
+## One-time setup (done)
+
+Recorded so the project can be rebuilt from scratch. Needs the console or Cloud Shell, not a
+workstation.
+
+### 1. APIs
+
+```bash
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com storage.googleapis.com
+```
+
+### 2. Bucket for the database
+
+```bash
+gcloud storage buckets create gs://h3-population-app-data --location=europe-west1 --uniform-bucket-level-access
+```
+
+Upload the database. The build downloads it over plain HTTPS with no credentials, so the object must
+be anonymously readable:
+
+```bash
+python build_database.py --upload --bucket h3-population-app-data
+gcloud storage buckets add-iam-policy-binding gs://h3-population-app-data --member=allUsers --role=roles/storage.objectViewer
+```
+
+That exposes the population database to anyone with the URL. Acceptable here: the underlying Kontur
+Population dataset is already public. A signed URL is the alternative, but it expires and would break
+an unattended trigger.
+
+### 3. Permissions for the build service account
+
+Do not assume the legacy Cloud Build account. Ask:
+
+```bash
+gcloud builds get-default-service-account --format=value(service_account_email)
+```
+
+For this project it returns `62381780549-compute@developer.gserviceaccount.com`, the Compute Engine
+default account. Grant four roles to whatever that command returns:
+
+```bash
+gcloud projects add-iam-policy-binding hexamap-explorer --member=serviceAccount:62381780549-compute@developer.gserviceaccount.com --role=roles/run.admin --condition=None --quiet
+gcloud projects add-iam-policy-binding hexamap-explorer --member=serviceAccount:62381780549-compute@developer.gserviceaccount.com --role=roles/iam.serviceAccountUser --condition=None --quiet
+gcloud projects add-iam-policy-binding hexamap-explorer --member=serviceAccount:62381780549-compute@developer.gserviceaccount.com --role=roles/artifactregistry.writer --condition=None --quiet
+gcloud projects add-iam-policy-binding hexamap-explorer --member=serviceAccount:62381780549-compute@developer.gserviceaccount.com --role=roles/logging.logWriter --condition=None --quiet
+```
+
+### 4. Connect the repository
+
+Cloud Build → Triggers → Connect repository → GitHub → install the Cloud Build GitHub app for
+`bobatgit/h3-population-app`. This is an OAuth app install and cannot be done by `gcloud`. Tracked by
+issue #6.
 
 ## Verification
 
 ```bash
-URL=https://h3-population-app-62381780549.europe-west1.run.app
-curl -s -o /dev/null -w 'GET /           %{http_code}\n' "$URL/"
-curl -s "$URL/api/stats" | head -c 200; echo
+curl -s -o /dev/null -w 'GET /           %{http_code}\n' https://h3-population-app-5ppym6jidq-ew.a.run.app/
+curl -s https://h3-population-app-5ppym6jidq-ew.a.run.app/api/stats
 ```
+
+Expect `total_hexagons` around 2.09 million and both resolutions present. The build itself also proves
+the database loaded: the Dockerfile prints `hexagons: <count>` and fails the build when the count is
+zero.
 
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Build fails: `DB_URL build arg is required` | Trigger has no `_DB_URL` substitution | Check `cloudbuild.yaml` substitutions |
+| Build fails: `DB_URL build arg is required` | No `_DB_URL` substitution | Check `cloudbuild.yaml` |
 | Database download returns 403 | Object missing, or bucket not readable | Check the object name and the `allUsers` binding |
-| Build fails after `hexagons: 0` | Uploaded file is empty or not a SQLite database | Rebuild, then re-upload |
-| Deploy succeeds, map is empty | Database has no rows for that resolution | Check `by_resolution` in `/api/stats` |
-| `Permission 'iam.serviceaccounts.actAs' denied` | Build SA lacks `roles/iam.serviceAccountUser` | Run the loop in step 3 |
-| Manual script: `docker: command not found` | Not in Cloud Shell and Docker is not installed | Use Cloud Shell |
-| Manual script: `working tree is dirty` | Uncommitted changes | Commit first; deploys are tied to a commit |
+| Build fails after `hexagons: 0` | Uploaded file is empty or not SQLite | Rebuild, then re-upload |
+| Deploy succeeds, map is empty | No rows for that resolution | Check `by_resolution` in `/api/stats` |
+| `iam.serviceaccounts.actAs` denied | Build account lacks `roles/iam.serviceAccountUser` | Step 3 above |
+| Manual submit builds with an empty tag | `SHORT_SHA` not passed | Add `--substitutions=SHORT_SHA=<sha>` |
 
 ## Why the database is not in git
 
-`hex_population.db` is roughly 600 MB and regenerated by `build_database.py`. Git is a poor
-store for it: every rebuild would add a new 600 MB blob to history forever. The bucket is the
-single canonical copy, and both the local script and Cloud Build read from the same URL so they
-cannot diverge.
+`hex_population.db` is about 600 MB and regenerated by `build_database.py`. Git would keep every
+rebuild in history forever. The bucket is the single canonical copy, and both Cloud Build and local
+builds read the same URL so they cannot diverge.

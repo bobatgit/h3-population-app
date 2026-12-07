@@ -226,14 +226,15 @@ def import_kontur(gpkg_path, out_conn, resolution):
 
 def upload_to_bucket(local_path, bucket, object_name):
     """Copy the finished database to gs://bucket/object with gcloud."""
-    if shutil.which("gcloud") is None:
+    gcloud = shutil.which("gcloud") or shutil.which("gcloud.cmd")
+    if gcloud is None:
         raise SystemExit(
             "gcloud not found. Upload from a machine that has gcloud, "
             "for example Cloud Shell."
         )
     destination = f"gs://{bucket}/{object_name}"
     print(f"Uploading to {destination} ...")
-    subprocess.run(["gcloud", "storage", "cp", str(local_path), destination], check=True)
+    subprocess.run([gcloud, "storage", "cp", str(local_path), destination], check=True)
     print("  Upload complete.\n")
 
 

@@ -1,0 +1,19 @@
+# Files excluded from the `gcloud builds submit` upload context.
+# Without this file, gcloud silently falls back to .gitignore.
+# Note: .dockerignore is deliberately NOT excluded — Docker needs it at the
+# context root to filter what reaches the daemon.
+.gcloudignore
+.git/
+.gitignore
+.gitattributes
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pi/
+.claude/
+.gstack/
+temp/
+hex_population.db
+kontur_population_*.gpkg
+kontur_population_*.gpkg.gz

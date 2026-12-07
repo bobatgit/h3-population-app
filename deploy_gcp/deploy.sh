@@ -47,7 +47,6 @@ DB_OBJECT="${DB_OBJECT:-hex_population.db}"
 fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 [ -n "${PROJECT_ID}" ] || fail "GCP_PROJECT_ID is unset. Copy deploy_gcp/deploy.config.example to deploy_gcp/deploy.config."
-command -v docker >/dev/null 2>&1 || fail "docker is not installed. Use Cloud Shell, or install Docker Desktop."
 command -v gcloud >/dev/null 2>&1 || fail "gcloud is not installed. Use Cloud Shell."
 command -v curl >/dev/null 2>&1 || fail "curl is not installed."
 
@@ -71,6 +70,7 @@ fi
 gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
 
 if [ -z "${ROLLBACK_SHA}" ]; then
+  command -v docker >/dev/null 2>&1 || fail "docker is not installed. Use Cloud Shell, or install Docker Desktop."
   echo "==> build"
   docker build \
     -f "${SCRIPT_DIR}/Dockerfile" \

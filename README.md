@@ -6,7 +6,7 @@ Source for the Kontur dataset can be found here: https://www.kontur.io/datasets/
 
 Deployed on Cloud Run: service `h3-population-app` in project `hexamap-explorer` (europe-west1).
 
-Public URL: https://h3-population-app-62381780549.europe-west1.run.app/
+Public URL: https://h3-population-app-5ppym6jidq-ew.a.run.app/ (also https://h3-population-app-62381780549.europe-west1.run.app/)
 
 ## Quick Start
 
@@ -156,7 +156,7 @@ python build_database.py --upload --bucket h3-population-app-data
 
 ## Deployment
 
-Live at https://h3-population-app-62381780549.europe-west1.run.app/ .
+Live at https://h3-population-app-5ppym6jidq-ew.a.run.app/ .
 
 A push to `master` builds and deploys automatically through Cloud Build, filtered to the paths that affect the running service (`server.py`, `requirements.txt`, `static/**`, `deploy_gcp/**`). The database is downloaded from a GCS bucket during the image build, so it never enters git.
 
