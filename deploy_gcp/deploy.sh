@@ -67,11 +67,10 @@ else
   echo "==> database ${DB_URL}"
 fi
 
-gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
-
 if [ -z "${ROLLBACK_SHA}" ]; then
   command -v docker >/dev/null 2>&1 || fail "docker is not installed. Use Cloud Shell, or install Docker Desktop."
   echo "==> build"
+  gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
   docker build \
     -f "${SCRIPT_DIR}/Dockerfile" \
     --build-arg "DB_URL=${DB_URL}" \

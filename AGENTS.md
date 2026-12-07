@@ -147,3 +147,17 @@ Documentation-only changes do not need a deploy. Never close a shipped-code issu
 | Preview without a token | add `--dry-run` to `create`, `comment`, `close`, `grill`, `triage`, `labels sync` |
 
 Write commands need `GITHUB_TOKEN` (or `GH_TOKEN`) with `repo` scope. The token is read from `GITHUB_TOKEN`/`GH_TOKEN`, or from a gitignored `.env` file. It is never committed.
+
+## Keeping the record true
+
+Standing facts about infrastructure - resources, names, regions, trigger settings, cost assumptions - live in `deploy_gcp/README.md`. That file is the project's memory.
+
+A change that alters any of those facts must update that file in the same commit. A fact that exists only in a chat, a browser console, or someone's head is already lost.
+
+| Question | File |
+|---|---|
+| What does the product do | `README.md` |
+| What exists in Google Cloud, and how to check it | `deploy_gcp/README.md` |
+| How should anything look | `DESIGN.md` |
+| What must happen before an issue closes | `AGENTS.md` (this file) |
+| Why a thing is the way it is | The GitHub issue named in the decisions log |
