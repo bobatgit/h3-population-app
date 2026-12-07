@@ -599,8 +599,11 @@
         // ── Map ────────────────────────────────────────────────────────────
         const map = L.map('map', { zoomControl: false }).setView([20, 0], 3);
         L.control.zoom({ position: 'bottomleft' }).addTo(map);
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; OpenStreetMap, &copy; CARTO', maxZoom: 19
+        // CARTO's light basemap now requires an API key and returns a placeholder image
+        // without one, so tiles come from OpenStreetMap directly: no key, no third-party
+        // terms, no quota. See #12.
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors', maxZoom: 19
         }).addTo(map);
         drawnItems.addTo(map);
 

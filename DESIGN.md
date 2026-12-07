@@ -182,3 +182,4 @@ Positive deltas: `#059669` (success green). Negative deltas: `#dc2626` (error re
 | 2026-03-25 | System monospace for data identifiers | Semantic split: controls = sans, data = mono. H3 indices and region IDs read as technical references, not UI labels |
 | 2026-03-25 | Tier heat scale kept exactly as-is | `#f0c080 → #d06020 → #8b1a1a` is the strongest existing design element — heat logic is correct and intuitive |
 | 2026-03-25 | Region color palette (10 colors) | Fixed assignment in order, cycling. Colors 1–2 match legacy swatch-a/swatch-b for continuity |
+| 2026-12-07 | Basemap: OpenStreetMap standard tiles replace CARTO light | CARTO made API keys mandatory and served a placeholder image instead of tiles, leaving the app with no map at all. OSM needs no key. The busier style is the accepted cost of having a basemap |

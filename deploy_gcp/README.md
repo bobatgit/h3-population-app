@@ -27,6 +27,7 @@ table is wrong and must be fixed in the same change that revealed it.
 | Runtime account (Cloud Run) | `h3-app-run@hexamap-explorer.iam.gserviceaccount.com`, **deliberately has no IAM roles** | `gcloud run services describe h3-population-app --region=europe-west1 --format=value(spec.template.spec.serviceAccountName)` |
 | Default Compute account | `62381780549-compute@developer.gserviceaccount.com` — **zero role bindings**, kept but powerless | `gcloud projects get-iam-policy hexamap-explorer --flatten=bindings --filter=bindings.members:62381780549-compute@developer.gserviceaccount.com` |
 | Build logs bucket | `gs://hexamap-explorer_cloudbuild`, set by `logsBucket` in `cloudbuild.yaml` | `gcloud builds describe <build-id> --format=value(logsBucket)` |
+| Basemap tiles (external) | `https://tile.openstreetmap.org`, no key and no account | `curl -s -o /dev/null -w "%{size_download}" https://tile.openstreetmap.org/2/2/1.png` |
 | Enabled APIs | `run`, `cloudbuild`, `artifactregistry`, `storage` | `gcloud services list --enabled` |
 | Runtime shape | 1 vCPU, 1 GiB, 0 to 1 instances, 300 s timeout, CPU boost on, concurrency 80 | `gcloud run services describe h3-population-app --region=europe-west1 --format=yaml` |
 

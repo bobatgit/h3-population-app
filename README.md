@@ -40,7 +40,7 @@ immediately if `hex_population.db` is missing; build it first (see **Rebuilding 
 - **Stats Bar** — Live viewport summary: tile count, total population, avg density/km².
 - **URL State** — Map position, zoom, resolution, and active density bands are encoded in the URL. Bookmark or share any view.
 - **CSV Export** — Downloads all tiles for the active resolution (full dataset when preloaded, visible viewport otherwise).
-- **Offline-ready** — Leaflet, Leaflet.draw, and h3-js are vendored locally. No CDN required.
+- **Vendored assets** - Leaflet, Leaflet.draw and h3-js are served from the repository, not a CDN. Basemap tiles are the only runtime request to a third party.
 - **Mobile** — Sidebar collapses behind a hamburger toggle on narrow viewports.
 
 ## Density Bands
@@ -165,3 +165,10 @@ Shipped-code changes are deployed and verified on the public URL before their is
 ## Data Source
 
 [Kontur Population Dataset](https://data.humdata.org/dataset/kontur-population-dataset-22km) (November 2023). R4 and R6 resolutions.
+
+## Attribution
+
+Basemap tiles come from [OpenStreetMap](https://www.openstreetmap.org/), (c) OpenStreetMap contributors, under the [Open Database License](https://www.openstreetmap.org/copyright). The map displays this attribution and must keep displaying it.
+
+Tile requests follow the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/). This app is low traffic. If load ever grows, move to a provider with a service agreement rather than add load to the OSM project.
+
