@@ -33,6 +33,7 @@ steps:
       - REGION=${_REGION}
       - SERVICE=${_SERVICE}
       - REPO_NAME=${_ARTIFACT_REPO}
+      - PROJECT_ID=$PROJECT_ID
       - KEEP_VERSIONS=3
     allowFailure: true
 

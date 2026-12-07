@@ -63,6 +63,7 @@ GitHub notifies Cloud Build (webhook, metadata only, no code, no credentials)
       v
 Cloud Build runs deploy_gcp/cloudbuild.yaml from that commit
       |
+      +-- prune:  keeps the newest three images and the one serving traffic (allowFailure)
       +-- build:  pulls hex_population.db from the bucket, verifies the SQLite table has rows
       +-- push:   tags the image with the short SHA and latest
       +-- deploy: gcloud run deploy, all runtime flags explicit
@@ -116,7 +117,8 @@ The cheaper type is 78 seconds slower and effectively free. The build is dominat
 download and a 600 MB push, so the extra vCPUs bought little.
 
 Cost grows in one place: **every database rebuild adds a fresh ~500 MB layer** to Artifact Registry.
-Old image tags should be pruned when that matters. Cloud Build logs also accumulate in Cloud Logging.
+That is what the prune step below bounds: the repository rests at four images instead of growing without
+limit. Cloud Build logs also accumulate in Cloud Logging, which nothing prunes yet.
 
 ## Image pruning
 
@@ -125,8 +127,11 @@ roughly 500 MB per database rebuild. The rule:
 
 - **Keep the newest three images.** With the image the build adds afterwards, the repository rests at four:
   the live one plus three rollback steps.
-- **Always keep the live image**, whatever its age. Its digest is read from the Cloud Run revision serving
-  traffic. If that cannot be read, the step deletes nothing.
+- **Always keep the live image**, whatever its age. Its digest is read from the revision serving traffic
+  (`status.traffic[0]`), not from the service template. After
+  `gcloud run services update-traffic --to-revisions=<old>=100` the template still names the newest image,
+  so reading the template would un-protect the image an operator had just rolled back to. If the serving
+  digest cannot be read, the step deletes nothing.
 - **Delete by digest, not by tag.** Every deploy writes two tags, the short SHA and `latest`, onto one
   manifest. Counting tags would therefore prune at twice the intended rate.
 - **Sweep untagged manifests.** Deleting a tag leaves the manifest behind, still billing storage while
@@ -139,7 +144,7 @@ before the build means the retention set has already settled.
 cleanup is not worth failing a deploy over. If the prune step reports failures, the deploy is still
 valid; suspect IAM first (gotcha 11).
 
-See what it would do without deleting:
+See what it would do without deleting (needs bash 4 or newer for `mapfile`; macOS ships 3.2):
 
 ```bash
 DRY_RUN=1 SERVICE=h3-population-app REPO_NAME=cloud-run-source-deploy bash deploy_gcp/prune_images.sh
@@ -269,7 +274,7 @@ Each of these cost a failed attempt. They are recorded so they cost nothing twic
 | 8 | `--service-account` takes a **resource name** | A bare email fails with `Failed to parse resource name` | Use `projects/PROJECT/serviceAccounts/NAME@PROJECT.iam.gserviceaccount.com` |
 | 9 | A custom build account cannot read the default logs bucket | `invalid bucket 62381780549.cloudbuild-logs.googleusercontent.com; service account ... does not have access`. The bucket is Google-owned and its IAM rejects us. | `logsBucket` points at a project-owned bucket where that account has object access |
 | 10 | The default build account is now powerless | `gcloud builds submit` without `--service-account` fails after #8 | Always pass the `h3-build` resource name |
-| 11 | `roles/artifactregistry.writer` cannot delete anything | The role carries `versions.get`, `versions.list` and `attachments.delete` but **not** `versions.delete`, so a prune step fails with a permission error that `allowFailure` hides as a warning | Grant `roles/artifactregistry.repoAdmin` with an IAM condition naming the one repository (#11) |
+| 11 | `roles/artifactregistry.writer` cannot delete anything | The role carries `versions.get`, `versions.list` and `attachments.delete` but **not** `versions.delete`, so a prune step fails with a permission error that `allowFailure` hides as a warning | Grant `roles/artifactregistry.repoAdmin` on the repository itself: `gcloud artifacts repositories add-iam-policy-binding` (#11) |
 | 12 | An IAM condition on a project-level binding grants nothing on Artifact Registry | The binding is accepted and appears in the policy, but `artifactregistry.tags.delete` is still denied, because the condition is never evaluated for this service. A conditional grant here is worse than no grant: it looks right in an audit and does nothing | Grant on the repository itself with `gcloud artifacts repositories add-iam-policy-binding` (#11) |
 | 13 | `image_summary.digest` is empty in `list`, populated by `describe` | The digest of a listed image is in the `version` field. Asking a listing for `image_summary.digest` returns nothing at all rather than an error, so a script reading it concludes the repository is empty and does nothing | Use `--format='value(version)'` when listing, `image_summary.digest` when describing (#11) |
 
