@@ -78,6 +78,18 @@ Builds are **not ordered**. Two pushes inside one build window can finish out of
 the older commit deployed. Rollback is seconds, so this is acceptable; if it ever bites, add a guard
 step that stops the deploy when the build's commit is no longer the tip of master.
 
+## Dependencies
+
+`requirements.txt` pins every direct and transitive dependency with `==`. That is deliberate: the
+image is tagged with the commit SHA, so the commit must fully determine what gets installed.
+
+| Rule | Reason |
+|---|---|
+| Change a version, then commit | The pin is the review point for a dependency change |
+| Never widen a pin to a range | A range lets upstream decide what production runs |
+| Transitive pins are listed separately | A direct bump can force a transitive one; pip fails loudly on a conflict |
+| `tqdm` is for `build_database.py` only | Everything else serves `server.py` |
+
 ## Cost
 
 Chosen to stay at zero at this project's volume.

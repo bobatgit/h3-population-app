@@ -1,6 +1,28 @@
-flask>=2.0.0
-flask-cors>=3.0.0
-h3>=4.0.0
-gunicorn>=21.0.0
-# build_database.py imports tqdm for progress bars
-tqdm>=4.66.0
+# Pinned dependencies.
+#
+# Every build of a commit must produce the same image, because the image is tagged
+# with that commit's SHA and the tag is the rollback identity (deploy_gcp/README.md).
+# Open ranges break that: pip would resolve to whatever is newest on PyPI at build
+# time, so the same SHA could become a different image.
+#
+# To update a dependency: change the version below, install it in .venv, run the app
+# and the build, then commit this file. Never widen a pin back to a range.
+#
+# Transitive dependencies are pinned too. They are what actually moves under you.
+
+# Direct dependencies
+Flask==3.1.3
+flask-cors==6.0.5
+h3==4.5.1
+gunicorn==27.0.1
+tqdm==4.70.1
+
+# Transitive dependencies
+blinker==1.9.0
+click==8.5.1
+itsdangerous==2.2.0
+Jinja2==3.1.6
+MarkupSafe==3.0.4
+Werkzeug==3.1.9
+# Windows only, pulled in by click; harmless elsewhere
+colorama==0.4.6
