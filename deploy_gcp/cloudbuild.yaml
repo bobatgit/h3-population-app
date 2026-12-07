@@ -59,9 +59,11 @@ images:
   - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPO}/${_SERVICE}:$SHORT_SHA
   - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPO}/${_SERVICE}:latest
 
-# The database download dominates build time.
+# The database download dominates build time and the build is network-bound, not
+# CPU-bound. e2-standard-2 is the cheapest type and the only one inside the
+# 2,500 free build-minutes per month; e2-highcpu-8 costs $0.0156 per minute.
 options:
-  machineType: E2_HIGHCPU_8
+  machineType: e2-standard-2
   diskSizeGb: 100
 
 timeout: 3600s
