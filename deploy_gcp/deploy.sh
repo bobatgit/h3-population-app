@@ -96,6 +96,8 @@ gcloud run deploy "${SERVICE_NAME}" \
   --max-instances 1 \
   --memory 1Gi \
   --cpu 1 \
+  --cpu-boost \
+  --concurrency 80 \
   --quiet
 
 URL="$(gcloud run services describe "${SERVICE_NAME}" \

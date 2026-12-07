@@ -51,6 +51,8 @@ steps:
       - --max-instances=1
       - --memory=1Gi
       - --cpu=1
+      - --cpu-boost
+      - --concurrency=80
       - --quiet
 
 images:
