@@ -18,6 +18,24 @@ substitutions:
   _DB_URL: https://storage.googleapis.com/h3-population-app-data/hex_population.db
 
 steps:
+  # Housekeeping runs first, before the new image exists, so the retention
+  # decision never sees a listing that has not settled. It keeps the newest three
+  # images and always the one serving traffic; with the image this build adds
+  # afterwards, the repository rests at four: the live image plus three rollback
+  # steps. allowFailure: a cleanup problem must never redden a build whose deploy
+  # was fine. See prune_images.sh.
+  - id: prune
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: bash
+    args:
+      - deploy_gcp/prune_images.sh
+    env:
+      - REGION=${_REGION}
+      - SERVICE=${_SERVICE}
+      - REPO_NAME=${_ARTIFACT_REPO}
+      - KEEP_VERSIONS=3
+    allowFailure: true
+
   - id: build
     name: gcr.io/cloud-builders/docker
     args:

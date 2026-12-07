@@ -23,7 +23,7 @@ table is wrong and must be fixed in the same change that revealed it.
 | Trigger filter | `server.py`, `requirements.txt`, `static/**`, `deploy_gcp/**` | `gcloud builds triggers describe deploy-master --region=global --format=value(includedFiles)` |
 | Database bucket | `gs://h3-population-app-data`, `europe-west1`, uniform access, anonymously readable | `gcloud storage buckets describe gs://h3-population-app-data` |
 | Database object | `hex_population.db`, 612,225,024 bytes | `gcloud storage objects describe gs://h3-population-app-data/hex_population.db --format=value(size)` |
-| Build account (trigger) | `h3-build@hexamap-explorer.iam.gserviceaccount.com` — five project-level roles | `gcloud builds triggers describe deploy-master --region=global --format=value(serviceAccount)` |
+| Build account (trigger) | `h3-build@hexamap-explorer.iam.gserviceaccount.com` — five project-level roles, plus `repoAdmin` scoped to the image repository | `gcloud builds triggers describe deploy-master --region=global --format=value(serviceAccount)` |
 | Runtime account (Cloud Run) | `h3-app-run@hexamap-explorer.iam.gserviceaccount.com`, **deliberately has no IAM roles** | `gcloud run services describe h3-population-app --region=europe-west1 --format=value(spec.template.spec.serviceAccountName)` |
 | Default Compute account | `62381780549-compute@developer.gserviceaccount.com` — **zero role bindings**, kept but powerless | `gcloud projects get-iam-policy hexamap-explorer --flatten=bindings --filter=bindings.members:62381780549-compute@developer.gserviceaccount.com` |
 | Build logs bucket | `gs://hexamap-explorer_cloudbuild`, set by `logsBucket` in `cloudbuild.yaml` | `gcloud builds describe <build-id> --format=value(logsBucket)` |
@@ -40,7 +40,7 @@ token it can obtain unlocks nothing.
 | Identity | Used for | Roles |
 |---|---|---|
 | `h3-app-run@hexamap-explorer.iam.gserviceaccount.com` | Cloud Run runtime | **None** |
-| `h3-build@hexamap-explorer.iam.gserviceaccount.com` | Build and deploy | `run.admin`, `artifactregistry.writer`, `iam.serviceAccountUser`, `logging.logWriter`, `cloudbuild.builds.builder`, plus `storage.objectAdmin` on the staging bucket only |
+| `h3-build@hexamap-explorer.iam.gserviceaccount.com` | Build and deploy | `run.admin`, `artifactregistry.writer`, `iam.serviceAccountUser`, `logging.logWriter`, `cloudbuild.builds.builder`, plus `storage.objectAdmin` on the staging bucket only, plus `roles/artifactregistry.repoAdmin` granted on the `cloud-run-source-deploy` repository itself rather than at project level |
 | `62381780549-compute@developer.gserviceaccount.com` | Nothing | **None** |
 
 The project default account still exists but holds no bindings, so a VM created tomorrow without an
@@ -118,6 +118,44 @@ download and a 600 MB push, so the extra vCPUs bought little.
 Cost grows in one place: **every database rebuild adds a fresh ~500 MB layer** to Artifact Registry.
 Old image tags should be pruned when that matters. Cloud Build logs also accumulate in Cloud Logging.
 
+## Image pruning
+
+Every build prunes the repository before it builds anything, so storage stays flat instead of growing by
+roughly 500 MB per database rebuild. The rule:
+
+- **Keep the newest three images.** With the image the build adds afterwards, the repository rests at four:
+  the live one plus three rollback steps.
+- **Always keep the live image**, whatever its age. Its digest is read from the Cloud Run revision serving
+  traffic. If that cannot be read, the step deletes nothing.
+- **Delete by digest, not by tag.** Every deploy writes two tags, the short SHA and `latest`, onto one
+  manifest. Counting tags would therefore prune at twice the intended rate.
+- **Sweep untagged manifests.** Deleting a tag leaves the manifest behind, still billing storage while
+  being invisible in the tag list.
+
+The step runs **first**, not last. A tag pushed seconds ago can be missing from a listing, and deciding
+before the build means the retention set has already settled.
+
+`allowFailure: true` is deliberate. A failed prune prints a warning and the build stays green, because
+cleanup is not worth failing a deploy over. If the prune step reports failures, the deploy is still
+valid; suspect IAM first (gotcha 11).
+
+See what it would do without deleting:
+
+```bash
+DRY_RUN=1 SERVICE=h3-population-app REPO_NAME=cloud-run-source-deploy bash deploy_gcp/prune_images.sh
+```
+
+See what is actually there:
+
+```bash
+gcloud artifacts docker images list \
+  europe-west1-docker.pkg.dev/hexamap-explorer/cloud-run-source-deploy/h3-population-app \
+  --include-tags --sort-by='~CREATE_TIME' --format='table(CREATE_TIME,TAGS)'
+```
+
+This caps rollback: the three most recent previous images survive and older ones do not. Going further
+back means rebuilding from the commit, which the SHA tag and the pinned dependencies make reproducible.
+
 ## Rollback
 
 Cheapest first.
@@ -190,6 +228,7 @@ gcloud iam service-accounts create h3-build --display-name=H3-build-and-deploy
 
 gcloud projects add-iam-policy-binding hexamap-explorer --member=serviceAccount:h3-build@hexamap-explorer.iam.gserviceaccount.com --role=roles/run.admin --condition=None --quiet
 gcloud projects add-iam-policy-binding hexamap-explorer --member=serviceAccount:h3-build@hexamap-explorer.iam.gserviceaccount.com --role=roles/artifactregistry.writer --condition=None --quiet
+gcloud artifacts repositories add-iam-policy-binding cloud-run-source-deploy --location=europe-west1 --member=serviceAccount:h3-build@hexamap-explorer.iam.gserviceaccount.com --role=roles/artifactregistry.repoAdmin --quiet
 gcloud projects add-iam-policy-binding hexamap-explorer --member=serviceAccount:h3-build@hexamap-explorer.iam.gserviceaccount.com --role=roles/iam.serviceAccountUser --condition=None --quiet
 gcloud projects add-iam-policy-binding hexamap-explorer --member=serviceAccount:h3-build@hexamap-explorer.iam.gserviceaccount.com --role=roles/logging.logWriter --condition=None --quiet
 gcloud projects add-iam-policy-binding hexamap-explorer --member=serviceAccount:h3-build@hexamap-explorer.iam.gserviceaccount.com --role=roles/cloudbuild.builds.builder --condition=None --quiet
@@ -230,6 +269,9 @@ Each of these cost a failed attempt. They are recorded so they cost nothing twic
 | 8 | `--service-account` takes a **resource name** | A bare email fails with `Failed to parse resource name` | Use `projects/PROJECT/serviceAccounts/NAME@PROJECT.iam.gserviceaccount.com` |
 | 9 | A custom build account cannot read the default logs bucket | `invalid bucket 62381780549.cloudbuild-logs.googleusercontent.com; service account ... does not have access`. The bucket is Google-owned and its IAM rejects us. | `logsBucket` points at a project-owned bucket where that account has object access |
 | 10 | The default build account is now powerless | `gcloud builds submit` without `--service-account` fails after #8 | Always pass the `h3-build` resource name |
+| 11 | `roles/artifactregistry.writer` cannot delete anything | The role carries `versions.get`, `versions.list` and `attachments.delete` but **not** `versions.delete`, so a prune step fails with a permission error that `allowFailure` hides as a warning | Grant `roles/artifactregistry.repoAdmin` with an IAM condition naming the one repository (#11) |
+| 12 | An IAM condition on a project-level binding grants nothing on Artifact Registry | The binding is accepted and appears in the policy, but `artifactregistry.tags.delete` is still denied, because the condition is never evaluated for this service. A conditional grant here is worse than no grant: it looks right in an audit and does nothing | Grant on the repository itself with `gcloud artifacts repositories add-iam-policy-binding` (#11) |
+| 13 | `image_summary.digest` is empty in `list`, populated by `describe` | The digest of a listed image is in the `version` field. Asking a listing for `image_summary.digest` returns nothing at all rather than an error, so a script reading it concludes the repository is empty and does nothing | Use `--format='value(version)'` when listing, `image_summary.digest` when describing (#11) |
 
 ## Decisions log
 
@@ -248,6 +290,8 @@ Each of these cost a failed attempt. They are recorded so they cost nothing twic
 | 2026-12-07 | `roles/editor` removed with the rest | Never granted deliberately, and the broadest binding in the project | #8 |
 | 2026-12-07 | Build logs go to `gs://hexamap-explorer_cloudbuild` | A custom build account cannot be granted access to the Google-owned default logs bucket | #8 |
 | 2026-12-07 | No local docker build path; `deploy.sh` deleted | Cloud Build is the only builder, so a second build path only created drift. Manual deploys use `gcloud builds submit` | #9 |
+| 2026-12-07 | Images pruned to three before the build, four at rest | Storage grew about 500 MB per database rebuild. Running before the build means the retention decision never races a tag pushed seconds ago; keeping three there leaves the live image plus three rollback steps once the build adds its own. The step carries `allowFailure` so housekeeping never reddens a deploy | #11 |
+| 2026-12-07 | Prune permission granted on the repository, not project-wide | A project-level binding with an IAM condition is accepted but never grants, so deletion was silently denied. Repository-level IAM scopes the grant exactly and actually works | #11 |
 
 ## Verification
 
@@ -256,7 +300,7 @@ curl -s -o /dev/null -w 'GET /           %{http_code}\n' https://h3-population-a
 curl -s https://h3-population-app-5ppym6jidq-ew.a.run.app/api/stats
 ```
 
-Expect `total_hexagons` around 2.09 million with both resolutions present. The build itself also
+expect `total_hexagons` around 2.09 million with both resolutions present. The build itself also
 proves the database loaded: the Dockerfile prints `hexagons: <count>` and fails when the count is zero.
 
 ## Troubleshooting
