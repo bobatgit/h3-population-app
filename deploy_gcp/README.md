@@ -23,9 +23,25 @@ table is wrong and must be fixed in the same change that revealed it.
 | Trigger filter | `server.py`, `requirements.txt`, `static/**`, `deploy_gcp/**` | `gcloud builds triggers describe deploy-master --region=global --format=value(includedFiles)` |
 | Database bucket | `gs://h3-population-app-data`, `europe-west1`, uniform access, anonymously readable | `gcloud storage buckets describe gs://h3-population-app-data` |
 | Database object | `hex_population.db`, 612,225,024 bytes | `gcloud storage objects describe gs://h3-population-app-data/hex_population.db --format=value(size)` |
-| Build and runtime account | `62381780549-compute@developer.gserviceaccount.com` | `gcloud builds get-default-service-account` |
+| Build account (trigger) | `62381780549-compute@developer.gserviceaccount.com` — still the default account; replaced by #8 | `gcloud builds get-default-service-account` |
+| Runtime account (Cloud Run) | `h3-app-run@hexamap-explorer.iam.gserviceaccount.com`, **deliberately has no IAM roles** | `gcloud run services describe h3-population-app --region=europe-west1 --format=value(spec.template.spec.serviceAccountName)` |
 | Enabled APIs | `run`, `cloudbuild`, `artifactregistry`, `storage` | `gcloud services list --enabled` |
 | Runtime shape | 1 vCPU, 1 GiB, 0 to 1 instances, 300 s timeout, CPU boost on, concurrency 80 | `gcloud run services describe h3-population-app --region=europe-west1 --format=yaml` |
+
+## Security posture
+
+The application calls no Google Cloud API. It serves HTML and reads a SQLite file baked into the image.
+So the runtime identity holds **no roles at all**: if the container were ever compromised, the metadata
+token it can obtain unlocks nothing.
+
+| Identity | Used for | Roles |
+|---|---|---|
+| `h3-app-run@hexamap-explorer.iam.gserviceaccount.com` | Cloud Run runtime | None |
+| `62381780549-compute@developer.gserviceaccount.com` | Build and deploy | `run.admin`, `artifactregistry.writer`, `iam.serviceAccountUser`, `logging.logWriter`, plus the project default `roles/editor` |
+
+The build account is the remaining weak point: it is the Compute Engine default account and it holds
+`roles/editor`, which nobody granted on purpose. Issue #8 replaces it with a purpose-built account and
+strips the default. Until then, do not add a service account key or widen these roles.
 
 ## How a deploy happens
 
@@ -178,6 +194,7 @@ Each of these cost a failed attempt. They are recorded so they cost nothing twic
 | 2026-12-07 | Images tagged with commit SHA and `latest` | The SHA is the rollback target and ties a revision to an issue | #5 |
 | 2026-12-07 | `E2_STANDARD_2` build machine | Only machine type inside the 2,500 free minutes; the build is network-bound | #6 |
 | 2026-12-07 | Bucket object anonymously readable | The image build downloads it with no credentials; the data is already public | #5, #6 |
+| 2026-12-07 | Runtime identity `h3-app-run` with no IAM roles | A compromised container would otherwise hold `roles/editor` over the whole project | #8 |
 
 ## Verification
 
