@@ -6,6 +6,11 @@
 #
 # Change the four values below for a different project, region or bucket.
 
+# Logs go to a bucket this project owns. The default Cloud Build logs bucket lives in
+# a Google-owned project, and a user-specified build service account cannot be granted
+# access to it, so a custom build account cannot submit a build without this line.
+logsBucket: gs://hexamap-explorer_cloudbuild
+
 substitutions:
   _REGION: europe-west1
   _SERVICE: h3-population-app
